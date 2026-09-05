@@ -1,0 +1,93 @@
+export type LayerType =
+  | "Input"
+  | "Conv2d"
+  | "Conv1d"
+  | "MaxPool2d"
+  | "AvgPool2d"
+  | "GlobalAvgPool"
+  | "Flatten"
+  | "Reshape"
+  | "Linear"
+  | "Embedding"
+  | "PositionalEncoding"
+  | "LSTM"
+  | "GRU"
+  | "MultiheadAttention"
+  | "TransformerEncoder"
+  | "TransformerDecoder"
+  | "ReLU"
+  | "LeakyReLU"
+  | "GELU"
+  | "Sigmoid"
+  | "Tanh"
+  | "Softmax"
+  | "Dropout"
+  | "BatchNorm"
+  | "LayerNorm"
+  | "Add"
+  | "Concat"
+  | "LoopBlock"
+  | "Output";
+
+/**
+ * What flows along a wire, without the batch dimension.
+ *   [C, H, W] image / feature maps    [L, F] sequence    [F] vector
+ * `tokens` marks integer ids of shape [L]; only an Embedding can read those.
+ */
+export type Tensor = { shape: number[]; tokens?: boolean };
+
+export type ParamValue = number | string | boolean;
+export type Params = Record<string, ParamValue>;
+
+export type NetNode = {
+  id: string;
+  type: LayerType;
+  params: Params;
+  x: number;
+  y: number;
+};
+
+export type NetEdge = { id: string; source: string; target: string };
+
+export type DatasetId =
+  | "digits"
+  | "fashion"
+  | "cifar10"
+  | "spiral"
+  | "circles"
+  | "waves"
+  | "reviews"
+  | "csv"
+  | "images";
+
+export type DataConfig = {
+  id: DatasetId;
+  /** Only used by "images" (your own folder). */
+  channels?: number;
+  size?: number;
+  /** Only used by "csv": numeric feature columns and the label column. */
+  columns?: string[];
+  labelColumn?: string;
+  /** "images" and "csv" */
+  classNames?: string[];
+};
+
+export type OptimizerId = "adam" | "sgd" | "rmsprop";
+
+export type TrainConfig = {
+  optimizer: OptimizerId;
+  lr: number;
+  batchSize: number;
+  epochs: number;
+};
+
+export type Project = {
+  version: 2;
+  name: string;
+  data: DataConfig;
+  training: TrainConfig;
+  nodes: NetNode[];
+  edges: NetEdge[];
+  /** Keep the canvas tidy automatically until the user drags something. */
+  autoLayout: boolean;
+};
