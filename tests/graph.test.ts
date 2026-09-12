@@ -1,0 +1,163 @@
+import { describe, expect, it } from "vitest";
+import { DATASET_IDS, describeTable, parseCsv } from "@/core/datasets";
+import { analyze, branchCandidates, canConnect, connect, insertAfter, insertOnEdge, layout, makeNode, nodeSize, removeNodes, sourcesOf } from "@/core/graph";
+import { generate } from "@/core/codegen";
+import { readHash, readProject, shareHash } from "@/core/project";
+import { buildChain, parseRecipe, starterFor, toRecipe } from "@/core/recipe";
+import { TEMPLATES, starterProject } from "@/core/templates";
+import type { Project } from "@/core/types";
+import { ZOO } from "./zoo";
+
+const types = (p: Project) => analyze(p).order.map((id) => p.nodes.find((n) => n.id === id)!.type);
+const build = (text: string) => {
+  const r = parseRecipe(text);
+  return buildChain(r.layers, { name: "t", data: { id: "digits" }, goal: r.goal });
+};
+
+describe("editing", () => {
+  it("adds a layer at the end when nothing is selected", () => {
+    const p = insertAfter(build("dense 8"), null, makeNode("ReLU"));
+    expect(types(p)).toEqual(["Input", "Flatten", "Linear", "ReLU", "Output"]);
+    expect(analyze(p).ok).toBe(true);
+  });
+
+  it("splits a wire and heals it again on removal", () => {
+    const p = build("conv 4 > relu");
+    const node = makeNode("BatchNorm");
+    const q = insertOnEdge(p, p.edges[1].id, node);
+    expect(types(q)[2]).toBe("BatchNorm");
+    const back = removeNodes(q, [node.id]);
+    expect(types(back)).toEqual(types(p));
+    expect(analyze(back).ok).toBe(true);
+  });
+
+  it("never removes Input or Output, and refuses loops", () => {
+    const p = build("dense 8 > relu");
+    expect(removeNodes(p, ["input", "output"]).nodes).toHaveLength(p.nodes.length);
+    const [first, second] = [analyze(p).order[1], analyze(p).order[3]];
+    expect(canConnect(p, second, first)).toBe(false);
+    expect(connect(p, second, first)).toBe(p);
+  });
+
+  it("suggests branches for a new skip connection", () => {
+    const p = build("conv 8 > relu > conv 8");
+    const add = makeNode("Add");
+    const conv = p.nodes.filter((n) => n.type === "Conv2d")[1];
+    const q = insertAfter(p, conv.id, add);
+    expect(analyze(q).ok).toBe(false);
+    const options = branchCandidates(q, analyze(q), add.id);
+    expect(options).toContain(p.nodes.find((n) => n.type === "ReLU")!.id);
+    expect(options).not.toContain("input");
+    const done = connect(q, options[options.length - 1], add.id);
+    expect(sourcesOf(done, add.id)).toHaveLength(2);
+    expect(analyze(done).ok).toBe(true);
+  });
+
+  it("leaves unconnected layers out of the code", () => {
+    const p = build("dense 8");
+    const q = { ...p, nodes: [...p.nodes, makeNode("LSTM")] };
+    expect(analyze(q).ok).toBe(true);
+    const g = generate(q, "pytorch");
+    expect(g.ok && g.code).not.toContain("LSTM");
+  });
+
+  it("refuses to export a broken network", () => {
+    const p = build("dense 8");
+    const cut = { ...p, edges: p.edges.slice(1) };
+    expect(generate(cut, "pytorch").ok).toBe(false);
+  });
+
+  it.each(Object.entries(ZOO))("%s is drawn without overlaps", (_n, p) => {
+    const { nodes } = layout(p);
+    for (const a of nodes)
+      for (const b of nodes) {
+        if (a.id >= b.id) continue;
+        const [s, t] = [nodeSize(a.type), nodeSize(b.type)];
+        const apart = a.x + s.w <= b.x || b.x + t.w <= a.x || a.y + s.h <= b.y || b.y + t.h <= a.y;
+        expect(apart, `${a.id} and ${b.id}`).toBe(true);
+      }
+  });
+});
+
+describe("recipes", () => {
+  it("fills in what is missing", () => {
+    expect(types(build("conv 32 > relu > pool > dense 10"))).toEqual(["Input", "Conv2d", "ReLU", "MaxPool2d", "Flatten", "Linear", "Output"]);
+  });
+  it("reports words it does not know", () => {
+    expect(parseRecipe("conv 8 > banana > relu").unknown).toEqual(["banana"]);
+  });
+  it.each(TEMPLATES.map((t) => [t.id, t] as const))("%s survives a round trip through text", (_id, t) => {
+    const p = t.build();
+    const text = toRecipe(p);
+    if (text === null) return;
+    const again = buildChain(parseRecipe(text).layers, { name: "t", data: p.data, goal: parseRecipe(text).goal });
+    expect(again.nodes.filter((n) => n.type !== "Output").map((n) => [n.type, n.params])).toEqual(p.nodes.filter((n) => n.type !== "Output").map((n) => [n.type, n.params]));
+  });
+});
+
+describe("changing the data", () => {
+  it.each(DATASET_IDS)("has a working network for %s", (id) => {
+    const p = starterFor({ ...starterProject(), data: { id } });
+    expect(parseRecipe(toRecipe(p)!).unknown).toEqual([]);
+    expect(analyze(p).problem).toBeNull();
+    expect(generate(p, "pytorch").ok && generate(p, "keras").ok).toBe(true);
+  });
+});
+
+describe("opening projects", () => {
+  it.each(Object.entries(ZOO))("%s survives a share link", (_n, p) => {
+    const q = readHash(shareHash(p))!;
+    expect(types(q)).toEqual(types(p));
+    expect(analyze(q).totalParams).toBe(analyze(p).totalParams);
+  });
+
+  it("does not let a link put its own code into the export", () => {
+    const evil = '10)\n        __import__("os").system("x")#';
+    const raw = JSON.parse(JSON.stringify(starterProject()));
+    raw.name = `a"""\n${evil}`;
+    raw.training = { optimizer: evil, lr: evil, batchSize: evil, epochs: evil };
+    raw.data = { id: "csv", columns: [`a"]\n${evil}`], labelColumn: evil, classNames: ["x", evil] };
+    raw.nodes = raw.nodes.map((n: object) => ({ ...n, params: { filters: evil, units: evil, goal: evil, output: evil } }));
+    const p = readProject({ ...raw, nodes: raw.nodes.filter((n: { type: string }) => !/Conv|Pool/.test(n.type)), edges: [] });
+    const chain = buildChain([{ type: "Linear", params: p.nodes.find((n) => n.type === "Linear")!.params }], { name: p.name, data: p.data });
+    for (const f of ["pytorch", "keras"] as const) {
+      const g = generate(chain, f);
+      if (!g.ok) throw new Error(g.error);
+      // The text may appear inside a quoted string, never as a line of its own.
+      for (const line of g.code.split("\n")) expect(line).not.toMatch(/^\s*(10\)|__import__)/);
+      expect(g.code.match(/"""/g)!.length % 2).toBe(0);
+    }
+  });
+
+  it.each([
+    ["nonsense", { hello: 1 }],
+    ["an unknown layer", { version: 2, nodes: [{ id: "a", type: "Nope" }], edges: [] }],
+    ["an inherited name", { version: 2, nodes: [{ id: "a", type: "constructor" }], edges: [] }],
+    ["a loop", { version: 2, nodes: [{ id: "a", type: "ReLU" }, { id: "b", type: "ReLU" }], edges: [{ source: "a", target: "b" }, { source: "b", target: "a" }] }],
+  ])("turns away %s with a message", (_n, raw) => {
+    expect(() => readProject(raw)).toThrow(/project/);
+  });
+
+  it("opens files saved by the first version", () => {
+    const node = (id: string, layerType: string, params = {}) => ({ id, type: "layer", position: { x: 0, y: 0 }, data: { layerType, label: id, params } });
+    const p = readProject({
+      version: 1,
+      mode: "beginner",
+      nodes: [node("i", "Input", { inChannels: 1, height: 28, width: 28 }), node("c", "Conv2d", { outChannels: 9, kernelSize: 5, stride: 1, padding: 2 }), node("b", "BatchNorm2d"), node("f", "Flatten"), node("o", "Output", { numClasses: 10 })],
+      edges: [["i", "c"], ["c", "b"], ["b", "f"], ["f", "o"]].map(([source, target]) => ({ id: source, source, target })),
+    });
+    expect(types(p)).toEqual(["Input", "Conv2d", "BatchNorm", "Flatten", "Output"]);
+    expect(p.nodes[1].params).toMatchObject({ filters: 9, kernel: 5, padding: 2 });
+    expect(analyze(p).ok).toBe(true);
+  });
+});
+
+describe("spreadsheets", () => {
+  const rows = Array.from({ length: 12 }, (_, i) => `${i},"a, ""b""",${i % 2 ? "yes" : "no"}`).join("\n");
+  it("reads quotes, finds numeric columns and classes", () => {
+    const t = parseCsv(`size,note,answer\r\n${rows}\n`);
+    expect(t.rows[0]).toEqual(["0", 'a, "b"', "no"]);
+    expect(describeTable(t)).toEqual({ id: "csv", columns: ["size"], labelColumn: "answer", classNames: ["no", "yes"] });
+    expect(() => describeTable(t, "note")).toThrow(/different values/);
+  });
+});
