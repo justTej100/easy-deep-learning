@@ -1,21 +1,8 @@
-"use client";
+import type { Metadata } from "next";
+import { BuilderLoader } from "./BuilderLoader";
 
-import dynamic from "next/dynamic";
-
-const Builder = dynamic(
-  () => import("@/components/Builder").then((m) => m.Builder),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex h-dvh items-center justify-center bg-[var(--edl-bg)] text-[var(--edl-muted)]">
-        <p className="font-[family-name:var(--font-display)] text-xl text-zinc-200 dark:text-zinc-300">
-          easy deep learning
-        </p>
-      </div>
-    ),
-  },
-);
+export const metadata: Metadata = { title: "Builder | easy deep learning" };
 
 export default function BuilderPage() {
-  return <Builder />;
+  return <BuilderLoader />;
 }
