@@ -1,54 +1,57 @@
 # easy deep learning
 
-**Visual PyTorch Builder** — a Next.js drag-and-drop neural network canvas that teaches how layers work while generating real, annotated PyTorch code. No accounts, no backend, no training hosted here.
+Draw a neural network in the browser, see the shape of the data at every step, and train it in Google Colab. There are no accounts and no backend.
 
 ## What it does
 
-- Build a Fashion-MNIST image classifier from beginner layers (Conv2d, MaxPool, Flatten, Linear, ReLU, Dropout, Softmax)
-- Expanded catalog: BatchNorm, LSTM/GRU, Attention, Add/Concat, and more
-- Live shape checking with plain-English errors + forward-pass Simulate tab
-- Per-layer explanations (what / why / analogy) plus editable params
-- Annotated code generation for **PyTorch** and **Keras**
-- Export: copy code, download `.py`, download `.ipynb`, or open Colab
-- Architecture templates (CNN, MLP, LeNet-style, LSTM, …)
-- Share via URL hash (compressed JSON) or download/import a project file
-- **Research mode**: Loop Block → shared-weight `for _ in range(N)`
+- **Draws your network.** Every layer is a picture of its output: sheets for images, neurons for lists, steps for sequences.
+- **Builds in a few clicks.** Click a layer to add it, press **+** on a wire to insert one, or type `conv 32 > relu > pool > dense 64`.
+- **Explains mistakes.** When two layers do not fit, you get a plain explanation and usually a button that fixes it.
+- **Follows the data.** Step through the network one layer at a time.
+- **Writes the code.** A full PyTorch or Keras script with data loading and a training loop. Click a layer to find its lines.
+- **Trains in Colab.** *Open in Colab* downloads a notebook and opens Colab, where you upload it and choose Run all. Nothing trains on this site.
+- **Starts from something that works.** Ten templates, including skip connections, an autoencoder and a small transformer.
+- **Keeps your work.** It saves in your browser, and you can share a link or save a file.
 
-## Run locally
+Data can be a built-in set (MNIST, Fashion-MNIST, CIFAR-10 and small generated ones), your own spreadsheet, or your own folders of images.
+
+## Run it
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3456](http://localhost:3456) (port **3456** so it doesn’t collide with other apps on 3000).
+Open [http://localhost:3456](http://localhost:3456). Use Node 22.12 or newer.
 
-- `/` — landing page
-- `/builder` — visual PyTorch builder
+| Command | What it does |
+| --- | --- |
+| `npm test` | Tests the editing rules, shapes, project files and generated code |
+| `npm run lint` | Lints |
+| `npm run build` | Production build |
 
-Light/dark mode toggles from the header on both pages (saved in `localStorage`).
+### Check the generated code for real
 
-## Project shape
+The unit tests do not run Python. This does, in an environment with `torch`, `torchvision`, `keras` and `pandas`:
 
-This is a **Next.js App Router** app:
+```bash
+EXPORT_DIR=/tmp/exports npx vitest run tests/exports.test.ts
+python scripts/check_exports.py /tmp/exports pytorch
+python scripts/check_exports.py /tmp/exports keras
+```
 
-- `src/app/page.tsx` — landing
-- `src/app/builder/page.tsx` — builder UI
-- `src/app/layout.tsx` — root layout / fonts / theme
-- `src/components/*` — landing, React Flow canvas, palette, explain + code panels
-- `src/lib/*` — layers, shape inference, codegen, persistence, Colab export
+Add `1/3`, `2/3` and `3/3` to split the work across processes.
 
-There is **no `/api`** — the product is backend-free (state in the browser / URL / files; Colab runs the code).
+## Where things are
 
-## Out of scope (by design)
+- `src/core`: everything about networks, with no interface code
+  - `layers.ts`: one entry per layer, with its settings, shape rule, weight count, explanation and code
+  - `graph.ts`: checking, editing and arranging a network
+  - `codegen.ts`: PyTorch, Keras and notebooks
+  - `recipe.ts`: the `conv 32 > relu` text format
+  - `datasets.ts`, `templates.ts`, `project.ts`: data, examples, and saving and sharing
+- `src/components/Glyph.tsx`: the layer drawings
+- `src/components/builder`: the builder
+- `src/app`: pages and styles
 
-- No in-browser or server-side training / code execution
-- Verification is offloaded to Google Colab or the user’s own machine
-
-## Future ideas
-
-- **Google Docs–style live collaborative editor** — multiple people editing the same network canvas in real time (cursors, shared graph state, presence). Not built yet; may land in a later update if we add a lightweight realtime backend.
-
-## Stack
-
-Next.js · React · React Flow · Tailwind CSS · TypeScript · lz-string (URL state)
+To add a layer, add its name in `types.ts`, its entry in `layers.ts` and its drawing in `Glyph.tsx`, then add a network that uses it to `tests/zoo.ts`.
