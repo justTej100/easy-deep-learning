@@ -2,6 +2,12 @@ export type LayerType =
   | "Input"
   | "Conv2d"
   | "Conv1d"
+  | "ConvBlock"
+  | "DepthwiseConv"
+  | "CSPBlock"
+  | "PyramidPool"
+  | "Upsample"
+  | "PatchEmbed"
   | "MaxPool2d"
   | "AvgPool2d"
   | "GlobalAvgPool"
@@ -18,6 +24,7 @@ export type LayerType =
   | "ReLU"
   | "LeakyReLU"
   | "GELU"
+  | "SiLU"
   | "Sigmoid"
   | "Tanh"
   | "Softmax"
@@ -58,17 +65,23 @@ export type DatasetId =
   | "waves"
   | "reviews"
   | "csv"
-  | "images";
+  | "images"
+  | "shapes"
+  | "boxes"
+  | "text";
+
+/** What the network is asked for. The dataset decides. */
+export type Task = "classify" | "detect" | "write";
 
 export type DataConfig = {
   id: DatasetId;
-  /** Only used by "images" (your own folder). */
+  /** "images" and "boxes" (your own folders). `size` is also the reading window of "text". */
   channels?: number;
   size?: number;
   /** Only used by "csv": numeric feature columns and the label column. */
   columns?: string[];
   labelColumn?: string;
-  /** "images" and "csv" */
+  /** "images", "boxes" and "csv" */
   classNames?: string[];
 };
 

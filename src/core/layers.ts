@@ -1,4 +1,4 @@
-import type { LayerType, Params, Tensor } from "./types";
+import type { LayerType, ParamValue, Params, Task, Tensor } from "./types";
 
 /**
  * Single source of truth for every layer: settings, shape rule, parameter
@@ -35,12 +35,13 @@ export type Field = { key: string; label: string; help: string } & (
 
 export type Fix =
   | { label: string; kind: "insert"; type: LayerType }
-  | { label: string; kind: "set"; key: string; value: number }
+  | { label: string; kind: "set"; key: string; value: ParamValue }
+  | { label: string; kind: "swap"; type: LayerType }
   | { label: string; kind: "remove" };
 
 export type Infer = { out: Tensor } | { error: string; fix?: Fix };
 
-export type NetContext = { input: Tensor; classes: number; vocab: number };
+export type NetContext = { input: Tensor; classes: number; vocab: number; task: Task };
 
 export type EmitContext = {
   /** attribute / layer name, e.g. conv1 */
@@ -55,8 +56,8 @@ export type EmitContext = {
   ctx: NetContext;
 };
 
-export type TorchCode = { init: string[]; forward: string[] };
-export type KerasCode = { lines: string[]; helpers?: Array<"positions" | "transformer"> };
+export type TorchCode = { init: string[]; forward: string[]; helpers?: Array<"conv_block" | "csp" | "pyramid"> };
+export type KerasCode = { lines: string[]; helpers?: Array<"positions" | "transformer" | "conv_block" | "csp" | "pyramid"> };
 
 export type LayerDef = {
   type: LayerType;
@@ -66,6 +67,9 @@ export type LayerDef = {
   category: Category;
   /** drawn as a slim block: it does not change the shape */
   slim?: boolean;
+  /** lets a step see later steps, which is cheating when the job is to guess the next one */
+  peeks?: (p: Params) => boolean;
+  peekFix?: Fix;
   /** accepts two or more inputs */
   multi?: boolean;
   what: string;
@@ -94,6 +98,19 @@ const num = (
   max: number,
   step?: number,
 ): Field => ({ kind: "number", key, label, help, min, max, step });
+
+/** Odd sizes only, so the maps stay centered. */
+const oddKernel = (help: string): Field => ({
+  kind: "select",
+  key: "kernel",
+  label: "Filter size",
+  help,
+  options: ["1", "3", "5", "7"].map((value) => ({ value, label: `${value}×${value}` })),
+});
+
+const half = (v: number) => Math.max(1, Math.floor(v / 2));
+/** Weights in a conv without bias followed by batch norm. */
+const convNorm = (i: number, o: number, k: number) => i * o * k * k + 2 * o;
 
 const FLATTEN_FIX: Fix = { kind: "insert", type: "Flatten", label: "Add a Flatten before it" };
 const EMBED_FIX: Fix = { kind: "insert", type: "Embedding", label: "Add an Embedding before it" };
@@ -201,6 +218,8 @@ function recurrent(type: "LSTM" | "GRU", gates: number, text: { what: string; wh
     label: type,
     category: "sequence",
     ...text,
+    peeks: (p) => Boolean(p.bidirectional),
+    peekFix: { kind: "set", key: "bidirectional", value: false, label: "Read one way only" },
     fields: [
       num("hidden", "Memory size", "How many numbers it remembers between steps.", 1, 1024),
       num("layers", "Stacked layers", "Depth of the recurrent stack.", 1, 4),
@@ -217,9 +236,12 @@ function recurrent(type: "LSTM" | "GRU", gates: number, text: { what: string; wh
       },
     ],
     defaults: { hidden: 64, layers: 1, bidirectional: false, output: "last" },
-    infer: ([t], p) => {
+    infer: ([t], p, ctx) => {
       const bad = need(type, t, [2], "a sequence (steps×features)");
       if (bad) return bad;
+      if (ctx.task === "write" && p.output !== "all") {
+        return { error: `${type} only passes on its last step, but writing needs a guess at every step.`, fix: { kind: "set", key: "output", value: "all", label: "Pass on every step" } };
+      }
       const width = n(p, "hidden") * (p.bidirectional ? 2 : 1);
       return { out: { shape: p.output === "all" ? [t.shape[0], width] : [width] } };
     },
@@ -272,6 +294,8 @@ function transformer(type: "TransformerEncoder" | "TransformerDecoder", label: s
     label,
     category: "sequence",
     ...text,
+    peeks: () => !causal,
+    peekFix: { kind: "swap", type: "TransformerDecoder", label: "Use a Causal Transformer" },
     fields: [
       num("heads", "Heads", "Attention patterns learned side by side.", 1, 16),
       num("ff", "Inner size", "Width of the dense layer inside each block.", 4, 4096),
@@ -376,6 +400,7 @@ const DEFS: LayerDef[] = [
     what: "Slides filters along a sequence to find short local patterns.",
     why: "A fast way to spot shapes in signals or short phrases in text.",
     analogy: "Listening to a song a few notes at a time.",
+    peeks: (p) => n(p, "kernel") > 1,
     fields: [
       num("filters", "Filters", "How many different patterns to look for.", 1, 512),
       num("kernel", "Filter size", "How many steps each filter sees at once.", 1, 31),
@@ -412,6 +437,91 @@ const DEFS: LayerDef[] = [
       };
     },
   },
+  {
+    type: "ConvBlock",
+    stem: "block",
+    label: "Conv Block",
+    category: "conv",
+    what: "A convolution, a batch norm and a SiLU in one step.",
+    why: "This trio is what YOLO models are built from. A step of 2 halves the maps.",
+    analogy: "A set menu: the three things you would order together anyway.",
+    fields: [
+      num("filters", "Filters", "How many different patterns to look for.", 1, 512),
+      oddKernel("Width of the square each filter sees."),
+      num("stride", "Step", "How far the filter moves. 2 halves the image.", 1, 4),
+    ],
+    defaults: { filters: 32, kernel: "3", stride: 1 },
+    infer: ([t], p) =>
+      need("Conv Block", t, [3], "an image or feature maps (channels×height×width)") ?? {
+        out: { shape: [n(p, "filters"), ...t.shape.slice(1).map((s) => Math.ceil(s / n(p, "stride")))] },
+      },
+    params: ([t], p) => convNorm(t.shape[0], n(p, "filters"), n(p, "kernel")),
+    summary: (p) => `${p.filters} filters, ${p.kernel}×${p.kernel}${p.stride === 1 ? "" : `, step ${p.stride}`}`,
+    torch: (c) => ({ ...torchModule(c, `conv_block(${c.ins[0].shape[0]}, ${c.p.filters}, ${c.p.kernel}, ${c.p.stride})`), helpers: ["conv_block"] }),
+    keras: (c) => ({ ...kerasLayer(c, `conv_block(${c.p.filters}, ${c.p.kernel}, ${c.p.stride})`), helpers: ["conv_block"] }),
+  },
+  {
+    type: "DepthwiseConv",
+    stem: "depthwise",
+    label: "Depthwise Conv",
+    category: "conv",
+    what: "Filters each channel on its own, then mixes the channels with a 1×1 convolution.",
+    why: "Does nearly the work of a normal convolution with a fraction of the weights. MobileNet runs on phones because of it.",
+    analogy: "Each musician practices alone, then the band plays together.",
+    fields: [
+      num("filters", "Filters", "How many channels come out of the mix.", 1, 512),
+      oddKernel("Width of the square each channel is filtered with."),
+      num("stride", "Step", "How far the filter moves. 2 halves the image.", 1, 4),
+    ],
+    defaults: { filters: 32, kernel: "3", stride: 1 },
+    infer: ([t], p) =>
+      need("Depthwise Conv", t, [3], "feature maps (channels×height×width)") ?? {
+        out: { shape: [n(p, "filters"), ...t.shape.slice(1).map((s) => Math.ceil(s / n(p, "stride")))] },
+      },
+    params: ([t], p) => t.shape[0] * (n(p, "kernel") ** 2 + 1) + denseParams(t.shape[0], n(p, "filters")),
+    summary: (p) => `${p.filters} filters, ${p.kernel}×${p.kernel}${p.stride === 1 ? "" : `, step ${p.stride}`}`,
+    torch: (c) => {
+      const i = c.ins[0].shape[0];
+      return {
+        init: [
+          `self.${c.name} = nn.Sequential(`,
+          `    nn.Conv2d(${i}, ${i}, kernel_size=${c.p.kernel}, stride=${c.p.stride}, padding=${Math.floor(n(c.p, "kernel") / 2)}, groups=${i}),`,
+          `    nn.Conv2d(${i}, ${c.p.filters}, kernel_size=1),`,
+          `)`,
+        ],
+        forward: [`${c.out} = self.${c.name}(${c.xs[0]})`],
+      };
+    },
+    keras: (c) => ({
+      lines: [
+        `${c.out} = layers.DepthwiseConv2D(${c.p.kernel}, strides=${c.p.stride}, padding="same")(${c.xs[0]})`,
+        `${c.out} = layers.Conv2D(${c.p.filters}, 1)(${c.out})`,
+      ],
+    }),
+  },
+  {
+    type: "CSPBlock",
+    stem: "csp",
+    label: "CSP Block",
+    category: "conv",
+    what: "Sends half the channels through small skip-connected convolutions, then joins every stage back together.",
+    why: "The main block of recent YOLO models (called C2f there). It learns a lot for its size.",
+    analogy: "Half the team works on revisions while the other half keeps the original draft.",
+    fields: [
+      num("filters", "Filters", "How many channels come out.", 2, 512),
+      num("depth", "Inner blocks", "How many skip-connected pairs of convolutions are inside.", 1, 6),
+    ],
+    defaults: { filters: 32, depth: 1 },
+    infer: ([t], p) => need("CSP Block", t, [3], "feature maps (channels×height×width)") ?? { out: { shape: [n(p, "filters"), ...t.shape.slice(1)] } },
+    params: ([t], p) => {
+      const h = half(n(p, "filters"));
+      const depth = n(p, "depth");
+      return convNorm(t.shape[0], 2 * h, 1) + depth * 2 * convNorm(h, h, 3) + convNorm((2 + depth) * h, n(p, "filters"), 1);
+    },
+    summary: (p) => `${p.filters} filters, ${p.depth} deep`,
+    torch: (c) => ({ ...torchModule(c, `CSPBlock(${c.ins[0].shape[0]}, ${c.p.filters}, depth=${c.p.depth})`), helpers: ["conv_block", "csp"] }),
+    keras: (c) => ({ ...kerasLayer(c, `csp_block(${c.p.filters}, depth=${c.p.depth})`), helpers: ["conv_block", "csp"] }),
+  },
   pool("MaxPool2d", "Max Pool", "MaxPooling2D", {
     what: "Keeps the strongest value in each small window, shrinking the maps.",
     why: "Cuts the work for later layers and makes small shifts in the image matter less.",
@@ -422,6 +532,44 @@ const DEFS: LayerDef[] = [
     why: "Gentler than max pooling when overall level matters more than the peak.",
     analogy: "Describing each city block by its average height.",
   }),
+  {
+    type: "PyramidPool",
+    stem: "pyramid",
+    label: "Pyramid Pool",
+    category: "pool",
+    what: "Looks at each spot through small, medium and large windows at once.",
+    why: "Helps a detector handle near and far objects. YOLO calls it SPPF.",
+    analogy: "Zooming out on a map three times without losing the first view.",
+    fields: [],
+    defaults: {},
+    infer: ([t]) => need("Pyramid Pool", t, [3], "feature maps (channels×height×width)") ?? { out: { shape: t.shape } },
+    params: ([t]) => convNorm(t.shape[0], half(t.shape[0]), 1) + convNorm(4 * half(t.shape[0]), t.shape[0], 1),
+    summary: () => "three window sizes",
+    torch: (c) => ({ ...torchModule(c, `PyramidPool(${c.ins[0].shape[0]})`), helpers: ["conv_block", "pyramid"] }),
+    keras: (c) => ({ ...kerasLayer(c, `pyramid_pool(${c.ins[0].shape[0]})`), helpers: ["conv_block", "pyramid"] }),
+  },
+  {
+    type: "Upsample",
+    stem: "upsample",
+    label: "Upsample",
+    category: "pool",
+    what: "Makes the maps larger by repeating each value.",
+    why: "Brings deep, small maps back to a size where they can join earlier, sharper ones.",
+    analogy: "Enlarging a small photo so it lines up with a big one.",
+    fields: [num("scale", "Times larger", "How much wider and taller the maps get.", 2, 8)],
+    defaults: { scale: 2 },
+    infer: ([t], p) => {
+      const bad = need("Upsample", t, [3], "feature maps (channels×height×width)");
+      if (bad) return bad;
+      const [c, h, w] = [t.shape[0], t.shape[1] * n(p, "scale"), t.shape[2] * n(p, "scale")];
+      if (Math.max(h, w) > 1024) return { error: `${h}×${w} maps are too large to train on.`, fix: { kind: "remove", label: "Remove this layer" } };
+      return { out: { shape: [c, h, w] } };
+    },
+    params: () => 0,
+    summary: (p) => `${p.scale}× larger`,
+    torch: (c) => torchModule(c, `nn.Upsample(scale_factor=${c.p.scale})`),
+    keras: (c) => kerasLayer(c, `layers.UpSampling2D(${c.p.scale})`),
+  },
   {
     type: "GlobalAvgPool",
     stem: "global_pool",
@@ -537,6 +685,39 @@ const DEFS: LayerDef[] = [
     keras: (c) => kerasLayer(c, `layers.Embedding(${c.ctx.vocab}, ${c.p.dim})`),
   },
   {
+    type: "PatchEmbed",
+    stem: "patches",
+    label: "Patches",
+    category: "sequence",
+    what: "Cuts an image into squares and turns each one into a vector.",
+    why: "Lets a transformer read a picture as if it were a sentence. This is how vision transformers start.",
+    analogy: "Cutting a photo into tiles and laying them out in reading order.",
+    fields: [
+      num("size", "Patch size", "Width of each square in pixels.", 1, 64),
+      num("dim", "Vector size", "How many numbers describe each patch.", 1, 1024),
+    ],
+    defaults: { size: 4, dim: 48 },
+    infer: ([t], p) => {
+      const bad = need("Patches", t, [3], "an image or feature maps (channels×height×width)");
+      if (bad) return bad;
+      const [h, w] = t.shape.slice(1).map((s) => Math.floor(s / n(p, "size")));
+      if (h < 1 || w < 1) {
+        const size = Math.max(1, Math.floor(Math.min(t.shape[1], t.shape[2]) / 4));
+        return { error: `A ${p.size}×${p.size} patch does not fit in a ${t.shape[1]}×${t.shape[2]} image.`, fix: { kind: "set", key: "size", value: size, label: `Use ${size}×${size} patches` } };
+      }
+      return { out: { shape: [h * w, n(p, "dim")] } };
+    },
+    params: ([t], p) => denseParams(t.shape[0] * n(p, "size") ** 2, n(p, "dim")),
+    summary: (p) => `${p.size}×${p.size} squares`,
+    torch: (c) => ({
+      init: [`self.${c.name} = nn.Conv2d(${c.ins[0].shape[0]}, ${c.p.dim}, kernel_size=${c.p.size}, stride=${c.p.size})`],
+      forward: [`${c.out} = self.${c.name}(${c.xs[0]}).flatten(2).transpose(1, 2)  # one row per patch`],
+    }),
+    keras: (c) => ({
+      lines: [`${c.out} = layers.Conv2D(${c.p.dim}, ${c.p.size}, strides=${c.p.size})(${c.xs[0]})`, `${c.out} = layers.Reshape((${c.outShape.join(", ")}))(${c.out})`],
+    }),
+  },
+  {
     type: "PositionalEncoding",
     stem: "position",
     label: "Position",
@@ -587,6 +768,8 @@ const DEFS: LayerDef[] = [
     what: "Every step looks at every other step and gathers what is relevant.",
     why: "Links distant parts of a sequence directly.",
     analogy: "A meeting where anyone can ask anyone a question.",
+    peeks: () => true,
+    peekFix: { kind: "swap", type: "TransformerDecoder", label: "Use a Causal Transformer" },
     fields: [num("heads", "Heads", "Attention patterns learned side by side.", 1, 16)],
     defaults: { heads: 4 },
     infer: ([t], p) =>
@@ -634,6 +817,11 @@ const DEFS: LayerDef[] = [
     what: "A smooth version of ReLU.",
     why: "The usual choice inside transformers.",
     analogy: "A dimmer instead of a switch.",
+  }),
+  activation("SiLU", "SiLU", "nn.SiLU()", `layers.Activation("silu")`, {
+    what: "A smooth curve that dips slightly below zero before rising.",
+    why: "The usual choice in YOLO and other recent image models.",
+    analogy: "A ramp with a small dip at the start.",
   }),
   activation("Sigmoid", "Sigmoid", "nn.Sigmoid()", `layers.Activation("sigmoid")`, {
     what: "Squeezes each value between 0 and 1.",
@@ -777,6 +965,7 @@ const DEFS: LayerDef[] = [
     what: "Runs one block several times with the same weights. The block fits the data: conv for images, dense for lists, transformer for sequences.",
     why: "More thinking steps without more weights.",
     analogy: "Rereading a paragraph until it clicks.",
+    peeks: () => true,
     fields: [num("repeats", "Repeats", "How many times the block runs.", 1, 16)],
     defaults: { repeats: 3 },
     infer: ([t]) => (t.tokens ? tokensError("Loop") : { out: { shape: t.shape } }),
@@ -827,46 +1016,63 @@ const DEFS: LayerDef[] = [
     stem: "output",
     label: "Output",
     category: "io",
-    what: "The answer. One score per class, or a rebuilt copy of the input.",
-    why: "It is sized from your dataset, so the class count is always right.",
+    what: "The answer. What it holds depends on your data: a score per class, boxes around objects, or the next letter.",
+    why: "It is sized from your dataset, so the numbers always line up.",
     analogy: "The scoreboard.",
     fields: [
       {
         kind: "select",
         key: "goal",
         label: "Goal",
-        help: "Classify picks a label. Rebuild copies the input through a bottleneck (an autoencoder).",
+        help: "Rebuild copies the input through a bottleneck (an autoencoder).",
         options: [
-          { value: "classify", label: "Classify" },
-          { value: "rebuild", label: "Rebuild the input" },
+          { value: "classify", label: "Answer" },
+          { value: "rebuild", label: "Rebuild input" },
         ],
       },
     ],
     defaults: { goal: "classify" },
     infer: ([t], p, ctx) => {
-      const bad = need("Output", t, [1], "a plain list of numbers", FLATTEN_FIX);
-      if (bad) return bad;
-      if (p.goal !== "rebuild") return { out: { shape: [ctx.classes] } };
-      if (ctx.input.tokens) return { error: "Rebuilding text is not supported. Set the goal to Classify." };
-      return { out: { shape: ctx.input.shape } };
+      if (p.goal !== "rebuild" && ctx.task === "detect") {
+        const bad = need("Output", t, [3], "feature maps, because every spot on them looks for an object");
+        if (bad) return bad;
+        const [, h, w] = t.shape;
+        if (h > 64 || w > 64) {
+          return { error: `Searching ${h}×${w} spots is too many. Shrink the maps to 64×64 or less first.`, fix: { kind: "insert", type: "MaxPool2d", label: "Add a Max Pool before it" } };
+        }
+        return { out: { shape: [5 + ctx.classes, h, w] } };
+      }
+      if (p.goal !== "rebuild" && ctx.task === "write") {
+        const bad = need("Output", t, [2], "a sequence, because every step guesses its next letter");
+        if (bad) return bad;
+        if (t.shape[0] !== ctx.input.shape[0]) return { error: `Output needs one step per letter (${ctx.input.shape[0]}), but it is receiving ${t.shape[0]}.` };
+        return { out: { shape: [t.shape[0], ctx.vocab] } };
+      }
+      if (p.goal === "rebuild" && ctx.input.tokens) return { error: "Text cannot be rebuilt here.", fix: { kind: "set", key: "goal", value: "classify", label: "Set the goal to Answer" } };
+      return need("Output", t, [1], "a plain list of numbers", FLATTEN_FIX) ?? { out: { shape: p.goal === "rebuild" ? ctx.input.shape : [ctx.classes] } };
     },
-    params: ([t], p, ctx) => denseParams(t.shape[0], p.goal === "rebuild" ? product(ctx.input.shape) : ctx.classes),
-    summary: (p) => (p.goal === "rebuild" ? "rebuild input" : "classify"),
+    params: ([t], p, ctx) => {
+      if (p.goal === "rebuild") return denseParams(t.shape[0], product(ctx.input.shape));
+      if (ctx.task === "detect") return denseParams(t.shape[0], 5 + ctx.classes);
+      return denseParams(last(t.shape), ctx.task === "write" ? ctx.vocab : ctx.classes);
+    },
+    summary: (p) => (p.goal === "rebuild" ? "rebuild input" : ""),
     torch: (c) => {
-      const size = product(c.outShape);
-      const reshape = c.p.goal === "rebuild" && c.outShape.length > 1 ? `.reshape(-1, ${c.outShape.join(", ")})` : "";
-      return {
-        init: [`self.${c.name} = nn.Linear(${c.ins[0].shape[0]}, ${size})`],
-        forward: [`${c.out} = self.${c.name}(${c.xs[0]})${reshape}`],
-      };
+      if (c.p.goal === "rebuild") {
+        const reshape = c.outShape.length > 1 ? `.reshape(-1, ${c.outShape.join(", ")})` : "";
+        return {
+          init: [`self.${c.name} = nn.Linear(${c.ins[0].shape[0]}, ${product(c.outShape)})`],
+          forward: [`${c.out} = self.${c.name}(${c.xs[0]})${reshape}`],
+        };
+      }
+      if (c.ctx.task === "detect") return torchModule(c, `nn.Conv2d(${c.ins[0].shape[0]}, ${c.outShape[0]}, kernel_size=1)`);
+      return torchModule(c, `nn.Linear(${last(c.ins[0].shape)}, ${last(c.outShape)})`);
     },
     keras: (c) => {
       const s = c.outShape;
+      if (c.p.goal !== "rebuild") return kerasLayer(c, c.ctx.task === "detect" ? `layers.Conv2D(${s[0]}, 1)` : `layers.Dense(${last(s)})`);
       const lines = [`${c.out} = layers.Dense(${product(s)})(${c.xs[0]})`];
-      if (c.p.goal === "rebuild" && s.length > 1) {
-        const shape = s.length === 3 ? [s[1], s[2], s[0]] : s;
-        lines.push(`${c.out} = layers.Reshape((${shape.join(", ")}))(${c.out})`);
-      }
+      if (s.length > 1) lines.push(`${c.out} = layers.Reshape((${(s.length === 3 ? [s[1], s[2], s[0]] : s).join(", ")}))(${c.out})`);
       return { lines };
     },
   },
@@ -905,7 +1111,7 @@ export function cleanParams(type: LayerType, raw: unknown): Params {
     } else if (f.kind === "toggle") {
       out[f.key] = typeof v === "boolean" ? v : fallback;
     } else {
-      out[f.key] = f.options.some((o) => o.value === v) ? (v as string) : fallback;
+      out[f.key] = f.options.find((o) => o.value === String(v))?.value ?? fallback;
     }
   }
   return out;

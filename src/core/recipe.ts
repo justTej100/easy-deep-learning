@@ -15,6 +15,12 @@ const word = (names: string, type: LayerType, numbers: string[] = [], preset?: P
   for (const name of names.split(" ")) WORDS[name] = { type, numbers, preset };
 };
 word("conv conv2d convolution", "Conv2d", ["filters", "kernel"]);
+word("convblock cbs", "ConvBlock", ["filters", "kernel", "stride"]);
+word("depthwise sepconv separable", "DepthwiseConv", ["filters", "kernel", "stride"]);
+word("csp c2f c3 c3k2", "CSPBlock", ["filters", "depth"]);
+word("sppf spp pyramid", "PyramidPool");
+word("upsample up", "Upsample", ["scale"]);
+word("patches patch", "PatchEmbed", ["size", "dim"]);
 word("conv1d", "Conv1d", ["filters", "kernel"]);
 word("pool maxpool maxpool2d", "MaxPool2d", ["size"]);
 word("avgpool avgpool2d averagepool", "AvgPool2d", ["size"]);
@@ -34,6 +40,7 @@ word("gpt decoder causal", "TransformerDecoder", ["layers", "heads", "ff"]);
 word("relu", "ReLU");
 word("leakyrelu leaky", "LeakyReLU", ["slope"]);
 word("gelu", "GELU");
+word("silu swish", "SiLU");
 word("sigmoid", "Sigmoid");
 word("tanh", "Tanh");
 word("softmax", "Softmax");
@@ -42,7 +49,7 @@ word("batchnorm bn norm batchnorm1d batchnorm2d", "BatchNorm");
 word("layernorm ln", "LayerNorm");
 word("loop", "LoopBlock", ["repeats"]);
 
-export const RECIPE_WORDS = ["conv", "pool", "dense", "relu", "dropout", "batchnorm", "globalavg", "flatten", "lstm", "gru", "attention", "transformer", "gpt", "loop"];
+export const RECIPE_WORDS = ["conv", "pool", "dense", "relu", "dropout", "batchnorm", "globalavg", "flatten", "lstm", "gru", "attention", "transformer", "gpt", "patches", "convblock", "csp", "sppf", "upsample", "depthwise", "loop"];
 
 export type Recipe = { layers: Array<{ type: LayerType; params: Params }>; unknown: string[]; goal: "classify" | "rebuild" };
 
@@ -113,14 +120,17 @@ export function buildChain(
   );
 }
 
-/** Write a straight-line network back as a recipe. null when it branches. */
+/** Shrinks the picture until each cell covers about 8 pixels, then asks every cell what it sees. */
+const DETECTOR = "convblock 16 3 2 > convblock 32 3 2 > csp 32 1 > convblock 64 3 2 > csp 64 1 > sppf > convblock 64";
+
 /** A small network that fits this data, for when the current one cannot be adapted. */
 export function starterFor(p: Project): Project {
-  const { input } = resolveData(p.data);
-  const text = input.tokens ? "embedding 32 > gru 32 > dense 32 > relu" : input.shape.length === 3 ? "conv 16 > relu > pool > conv 32 > relu > pool > dense 64 > relu" : input.shape.length === 2 ? "gru 32 > dense 32 > relu" : "dense 32 > relu > dense 32 > relu";
+  const { input, task } = resolveData(p.data);
+  const text = task === "detect" ? DETECTOR : task === "write" ? "embedding 96 > position > gpt 2 4 256 > layernorm" : input.tokens ? "embedding 32 > gru 32 > dense 32 > relu" : input.shape.length === 3 ? "conv 16 > relu > pool > conv 32 > relu > pool > dense 64 > relu" : input.shape.length === 2 ? "gru 32 > dense 32 > relu" : "dense 32 > relu > dense 32 > relu";
   return buildChain(parseRecipe(text).layers, { name: p.name, data: p.data, training: p.training });
 }
 
+/** Write a straight-line network back as a recipe. null when it branches. */
 export function toRecipe(p: Project): string | null {
   const a = analyze(p);
   const byId = new Map(p.nodes.map((n) => [n.id, n]));
