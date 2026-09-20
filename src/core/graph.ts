@@ -100,6 +100,9 @@ export function analyze(p: Pick<Project, "nodes" | "edges" | "data">): Analysis 
       if ("error" in result) {
         item.error = result.error;
         item.fix = result.fix ?? null;
+      } else if (ctx.task === "write" && def.peeks?.(node.params)) {
+        item.error = `${def.label} can see the letters it is supposed to guess.`;
+        item.fix = def.peekFix ?? { kind: "remove", label: "Remove this layer" };
       } else {
         item.out = result.out;
         item.params = def.params(item.ins, node.params, ctx);
@@ -229,6 +232,9 @@ export function setParams(p: Project, id: string, params: Params): Project {
 export function applyFix(p: Project, id: string, fix: Fix): Project {
   if (fix.kind === "set") return setParams(p, id, { [fix.key]: fix.value });
   if (fix.kind === "remove") return removeNodes(p, [id]);
+  if (fix.kind === "swap") {
+    return { ...p, nodes: p.nodes.map((n) => (n.id === id ? { ...n, type: fix.type, params: cleanParams(fix.type, { ...LAYERS[fix.type].defaults, ...n.params }) } : n)) };
+  }
   return insertBefore(p, id, makeNode(fix.type));
 }
 

@@ -1,6 +1,7 @@
 import { NEGATIVE, POSITIVE, REVIEW_STEPS, VOCAB, WAVE_STEPS, netContext, resolveData, type Dataset } from "./datasets";
 import { analyze, sourcesOf, type Analysis } from "./graph";
 import { LAYERS, fmt } from "./layers";
+import { detectData, detectTools, textData, writeTool } from "./tasks";
 import type { Project } from "./types";
 
 export type Framework = "pytorch" | "keras";
@@ -54,7 +55,7 @@ function emitLayers(p: Project, a: Analysis, framework: Framework): { layers: Em
     const c = { name, xs, out, ins: info.ins, outShape: info.out!.shape, p: node.params, ctx };
     if (framework === "pytorch") {
       const code = def.torch(c);
-      layers.push({ id, name, out, xs, first: code.init, second: code.forward, helpers: [], shape: info.out!.shape });
+      layers.push({ id, name, out, xs, first: code.init, second: code.forward, helpers: code.helpers ?? [], shape: info.out!.shape });
     } else {
       const code = def.keras(c);
       layers.push({ id, name, out, xs, first: [], second: code.lines, helpers: code.helpers ?? [], shape: info.out!.shape });
@@ -71,7 +72,7 @@ const sentence = (s: string) => s.split(/(?<=\.)\s/)[0];
 /* Data                                                                */
 
 /** Practice datasets made with NumPy, shared by both frameworks. */
-function numpyData(p: Project, d: Dataset): string | null {
+function numpyData(p: Project, d: Dataset, framework: Framework): string | null {
   const wrap = (body: string, train = 3000, test = 600) => `${body}
 
 def load_arrays():
@@ -149,6 +150,11 @@ def make_data(count, seed=0):
         x.append([VOCAB.index(w) for w in words] + [0] * (${REVIEW_STEPS} - len(words)))
         y.append(int(score(words) > 0))
     return np.array(x, dtype="int64"), np.array(y, dtype="int64")`, 6000);
+    case "shapes":
+    case "boxes":
+      return detectData(d, framework);
+    case "text":
+      return textData(p, d);
     case "csv":
       return `
 CSV_FILE = "data.csv"  # put your spreadsheet next to this file
@@ -170,7 +176,7 @@ def load_arrays():
 }
 
 function torchData(p: Project, d: Dataset): string {
-  const arrays = numpyData(p, d);
+  const arrays = numpyData(p, d, "pytorch");
   if (arrays) {
     return `${arrays.replace(/^\n/, "")}
 
@@ -201,7 +207,7 @@ def load_data():
 }
 
 function kerasData(p: Project, d: Dataset, rebuild: boolean): string {
-  const arrays = numpyData(p, d);
+  const arrays = numpyData(p, d, "keras");
   if (arrays) return `${arrays.replace(/^\n/, "")}\n\n\nload_data = load_arrays`;
   if (d.id === "images") {
     const [c, h, w] = d.input.shape;
@@ -225,20 +231,110 @@ def load_data():
 
 /* ------------------------------------------------------------------ */
 
-function settings(p: Project, d: Dataset): CodeLine[] {
+type Job = Dataset["task"] | "rebuild";
+
+function jobOf(p: Project, d: Dataset): Job {
+  return p.nodes.find((n) => n.type === "Output")!.params.goal === "rebuild" ? "rebuild" : d.task;
+}
+
+function settings(p: Project, d: Dataset, grid: number[] | null): CodeLine[] {
   return block(`
 EPOCHS = ${p.training.epochs}
 BATCH_SIZE = ${p.training.batchSize}
-LEARNING_RATE = ${p.training.lr}
-CLASSES = ${pyList(d.classNames)}`);
+LEARNING_RATE = ${p.training.lr}${d.classNames.length ? `\nCLASSES = ${pyList(d.classNames)}` : ""}${grid ? `\nGRID = (${grid.join(", ")})  # the picture is split into this many rows and columns of cells` : ""}`);
 }
+
+const standardImports = (d: Dataset) => [
+  ...(d.id === "boxes" || d.id === "text" ? ["from pathlib import Path"] : []),
+  ...(d.id === "text" ? ["from urllib.request import urlretrieve"] : []),
+  ...(d.id === "boxes" || d.id === "text" ? [""] : []),
+];
+
+/** Rows and columns of the detection grid. A rebuilding network still needs one to load the boxes. */
+function gridOf(p: Project, a: Analysis, job: Job): number[] {
+  return job === "detect" ? a.info.get(p.nodes.find((n) => n.type === "Output")!.id)!.out!.shape.slice(1) : [8, 8];
+}
+
+const JOB_NOTES: Record<Job, string> = {
+  classify: "Each epoch goes through the training data once, then checks accuracy on unseen data.",
+  rebuild: "The network is scored on how closely it copies its input.",
+  detect: "Every cell of the grid says whether an object is centered there, where its edges are, and what it is. The result is drawn at the end.",
+  write: "The network guesses the next letter at every step. When it is done, it writes something.",
+};
+
+const FINISH: Record<Job, string> = {
+  classify: "",
+  rebuild: "",
+  detect: "\n    show_results(model, x_test)",
+  write: "\n    print(write(model))",
+};
+
+const torchEvaluate = (rebuild: boolean) => `def evaluate(model, loader, device):
+    """${rebuild ? "Average error on unseen data." : "Share of unseen examples the network gets right."}"""
+    model.eval()
+    total, count = 0.0, 0
+    with torch.no_grad():
+        for x, y in loader:
+            x, y = x.to(device), y.to(device)
+            ${rebuild ? "total += nn.functional.mse_loss(model(x), x).item() * len(x)" : "total += (model(x).argmax(dim=1) == y).sum().item()"}
+            count += len(x)
+    return total / count
+
+
+`;
+
+const TORCH_HELPERS: Record<string, string> = {
+  conv_block: `
+def conv_block(inputs, outputs, kernel=1, stride=1):
+    """Convolution, batch norm and SiLU."""
+    return nn.Sequential(
+        nn.Conv2d(inputs, outputs, kernel, stride, padding=kernel // 2, bias=False),
+        nn.BatchNorm2d(outputs),
+        nn.SiLU(),
+    )`,
+  csp: `
+class CSPBlock(nn.Module):
+    """Half the channels go through skip-connected convolutions; every stage is kept."""
+
+    def __init__(self, inputs, outputs, depth):
+        super().__init__()
+        half = max(1, outputs // 2)
+        self.split = conv_block(inputs, 2 * half)
+        self.steps = nn.ModuleList(nn.Sequential(conv_block(half, half, 3), conv_block(half, half, 3)) for _ in range(depth))
+        self.join = conv_block((2 + depth) * half, outputs)
+
+    def forward(self, x):
+        parts = list(self.split(x).chunk(2, dim=1))
+        for step in self.steps:
+            parts.append(parts[-1] + step(parts[-1]))
+        return self.join(torch.cat(parts, dim=1))`,
+  pyramid: `
+class PyramidPool(nn.Module):
+    """Three max pools in a row see ever larger areas; all of them are kept."""
+
+    def __init__(self, channels):
+        super().__init__()
+        half = max(1, channels // 2)
+        self.squeeze = conv_block(channels, half)
+        self.pool = nn.MaxPool2d(5, stride=1, padding=2)
+        self.join = conv_block(4 * half, channels)
+
+    def forward(self, x):
+        parts = [self.squeeze(x)]
+        for _ in range(3):
+            parts.append(self.pool(parts[-1]))
+        return self.join(torch.cat(parts, dim=1))`,
+};
 
 function torchSections(p: Project, a: Analysis, d: Dataset): CodeSection[] {
   const { layers, result } = emitLayers(p, a, "pytorch");
-  const rebuild = p.nodes.find((n) => n.type === "Output")!.params.goal === "rebuild";
-  const vision = d.kind === "image";
+  const job = jobOf(p, d);
+  const rebuild = job === "rebuild";
+  const numpy = numpyData(p, d, "pytorch") !== null;
+  const vision = d.kind === "image" && !numpy;
+  const helpers = [...new Set(layers.flatMap((l) => l.helpers))];
+  const grid = d.task === "detect" ? gridOf(p, a, job) : null;
   const all = layers.flatMap((l) => [...l.first, ...l.second]).join("\n");
-  const numpy = numpyData(p, d) !== null;
 
   const init = layers.flatMap((l): CodeLine[] => {
     if (!l.first.length) return [];
@@ -259,9 +355,12 @@ function torchSections(p: Project, a: Analysis, d: Dataset): CodeSection[] {
 
   const imports = [
     ...(all.includes("math.") ? ["import math", ""] : []),
+    ...standardImports(d),
+    ...(job === "detect" ? ["import matplotlib.pyplot as plt"] : []),
     ...(numpy ? ["import numpy as np"] : []),
     ...(d.id === "csv" ? ["import pandas as pd"] : []),
     "import torch",
+    ...(d.id === "boxes" ? ["from PIL import Image"] : []),
     "from torch import nn",
     `from torch.utils.data import DataLoader${numpy ? ", TensorDataset" : ""}`,
     ...(vision ? ["from torchvision import datasets, transforms"] : []),
@@ -271,13 +370,14 @@ function torchSections(p: Project, a: Analysis, d: Dataset): CodeSection[] {
     {
       title: "Setup",
       note: "Libraries and the settings you chose.",
-      lines: [...imports.map((text) => ({ text })), { text: "" }, ...settings(p, d)],
+      lines: [...imports.map((text) => ({ text })), { text: "" }, ...settings(p, d, grid)],
     },
     { title: "Data", note: d.blurb, lines: block(torchData(p, d)) },
     {
       title: "Network",
       note: "One attribute per layer, then the path data takes through them. Trailing comments show the shape after each step.",
       lines: [
+        ...helpers.flatMap((h) => [...block(TORCH_HELPERS[h]), { text: "" }, { text: "" }]),
         { text: "class Network(nn.Module):" },
         { text: "    def __init__(self):" },
         { text: "        super().__init__()" },
@@ -290,29 +390,28 @@ function torchSections(p: Project, a: Analysis, d: Dataset): CodeSection[] {
     },
     {
       title: "Training",
-      note: rebuild ? "The network is scored on how closely it copies its input." : "Each epoch goes through the training data once, then checks accuracy on unseen data.",
-      lines: block(`
+      note: JOB_NOTES[job],
+      lines: block(`${job === "detect" ? `${detectTools("pytorch").trim()}\n\n\n` : job === "write" ? `${writeTool("pytorch").trim()}\n\n\n` : torchEvaluate(rebuild)}${job === "write" ? `def next_letter_loss(pred, y):
+    return nn.functional.cross_entropy(pred.flatten(0, 1), y.flatten())
+
+
 def evaluate(model, loader, device):
-    """${rebuild ? "Average error on unseen data." : "Share of unseen examples the network gets right."}"""
+    """Share of letters in unseen text it guesses right."""
     model.eval()
-    total, count = 0.0, 0
     with torch.no_grad():
-        for x, y in loader:
-            x, y = x.to(device), y.to(device)
-            ${rebuild ? "total += nn.functional.mse_loss(model(x), x).item() * len(x)" : "total += (model(x).argmax(dim=1) == y).sum().item()"}
-            count += len(x)
-    return total / count
+        right = [(model(x.to(device)).argmax(dim=-1).cpu() == y).float().mean(dim=1) for x, y in loader]
+    return torch.cat(right).mean().item()
 
 
-def main():
+` : ""}def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     train_data, test_data = load_data()
     train_loader = DataLoader(train_data, batch_size=BATCH_SIZE, shuffle=True)
-    test_loader = DataLoader(test_data, batch_size=256)
+    ${job === "detect" ? "x_test, grid_test = test_data.tensors" : "test_loader = DataLoader(test_data, batch_size=256)"}
 
     model = Network().to(device)
     optimizer = ${optimizer}
-    loss_fn = ${rebuild ? "nn.MSELoss()" : "nn.CrossEntropyLoss()"}
+    loss_fn = ${{ classify: "nn.CrossEntropyLoss()", rebuild: "nn.MSELoss()", detect: "detection_loss", write: "next_letter_loss" }[job]}
 
     for epoch in range(EPOCHS):
         model.train()
@@ -322,10 +421,15 @@ def main():
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
-        score = evaluate(model, test_loader, device)
-        print(f"epoch {epoch + 1}/{EPOCHS}  loss {loss.item():.4f}  ${rebuild ? "test error {score:.4f}" : "test accuracy {score:.1%}"}")
+        ${
+          job === "detect"
+            ? `found, right = score_boxes(model, x_test, grid_test.numpy())
+        print(f"epoch {epoch + 1}/{EPOCHS}  loss {loss.item():.4f}  objects found {found:.1%}  guesses right {right:.1%}")`
+            : `score = evaluate(model, test_loader, device)
+        print(f"epoch {epoch + 1}/{EPOCHS}  loss {loss.item():.4f}  ${{ classify: "test accuracy {score:.1%}", rebuild: "test error {score:.4f}", write: "letters right {score:.1%}" }[job]}")`
+        }
 
-    torch.save(model.state_dict(), "model.pt")
+    torch.save(model.state_dict(), "model.pt")${FINISH[job]}
     return model`),
     },
     { title: "Run", note: "Train it and save the result to model.pt.", lines: block(`if __name__ == "__main__":\n    main()`), notebook: block("model = main()") },
@@ -355,11 +459,46 @@ def transformer_block(width, heads, inner, causal=False):
         return norm2(x + drop2(dense2(dense1(x))))
 
     return apply`,
+  conv_block: `
+def conv_block(outputs, kernel=1, stride=1):
+    """Convolution, batch norm and SiLU."""
+
+    def apply(x):
+        x = layers.Conv2D(outputs, kernel, strides=stride, padding="same", use_bias=False)(x)
+        return layers.Activation("silu")(layers.BatchNormalization()(x))
+
+    return apply`,
+  csp: `
+def csp_block(outputs, depth):
+    """Half the channels go through skip-connected convolutions; every stage is kept."""
+    half = max(1, outputs // 2)
+
+    def apply(x):
+        x = conv_block(2 * half)(x)
+        parts = [x[..., :half], x[..., half:]]
+        for _ in range(depth):
+            parts.append(layers.Add()([parts[-1], conv_block(half, 3)(conv_block(half, 3)(parts[-1]))]))
+        return conv_block(outputs)(layers.Concatenate()(parts))
+
+    return apply`,
+  pyramid: `
+def pyramid_pool(channels):
+    """Three max pools in a row see ever larger areas; all of them are kept."""
+
+    def apply(x):
+        parts = [conv_block(max(1, channels // 2))(x)]
+        for _ in range(3):
+            parts.append(layers.MaxPooling2D(5, strides=1, padding="same")(parts[-1]))
+        return conv_block(channels)(layers.Concatenate()(parts))
+
+    return apply`,
 };
 
 function kerasSections(p: Project, a: Analysis, d: Dataset): CodeSection[] {
   const { layers, result } = emitLayers(p, a, "keras");
-  const rebuild = p.nodes.find((n) => n.type === "Output")!.params.goal === "rebuild";
+  const job = jobOf(p, d);
+  const rebuild = job === "rebuild";
+  const grid = d.task === "detect" ? gridOf(p, a, job) : null;
   const helpers = [...new Set(layers.flatMap((l) => l.helpers))];
   const folder = d.id === "images";
   const s = d.input.shape;
@@ -375,24 +514,29 @@ function kerasSections(p: Project, a: Analysis, d: Dataset): CodeSection[] {
   }[p.training.optimizer];
   const compile = rebuild
     ? `model.compile(optimizer=${optimizer}, loss="mse")`
+    : job === "detect"
+      ? `model.compile(optimizer=${optimizer}, loss=detection_loss)`
     : `model.compile(
         optimizer=${optimizer},
         loss=keras.losses.SparseCategoricalCrossentropy(from_logits=True),
         metrics=["accuracy"],
     )`;
-  const needsNumpy = helpers.includes("positions") || numpyData(p, d) !== null;
+  const needsNumpy = helpers.includes("positions") || numpyData(p, d, "keras") !== null;
 
   return [
     {
       title: "Setup",
       note: "Libraries and the settings you chose. Needs Keras 3.",
       lines: [
+        ...standardImports(d).map((text) => ({ text })),
+        ...(job === "detect" ? [{ text: "import matplotlib.pyplot as plt" }] : []),
         ...(needsNumpy ? [{ text: "import numpy as np" }] : []),
         ...(d.id === "csv" ? [{ text: "import pandas as pd" }] : []),
         { text: "import keras" },
-        { text: "from keras import layers" },
+        { text: `from keras import layers${job === "detect" || job === "write" ? ", ops" : ""}` },
+        ...(d.id === "boxes" ? [{ text: "from PIL import Image" }] : []),
         { text: "" },
-        ...settings(p, d),
+        ...settings(p, d, grid),
       ],
     },
     { title: "Data", note: d.blurb, lines: block(kerasData(p, d, rebuild)) },
@@ -409,9 +553,9 @@ function kerasSections(p: Project, a: Analysis, d: Dataset): CodeSection[] {
     },
     {
       title: "Training",
-      note: rebuild ? "The network is scored on how closely it copies its input." : "Each epoch goes through the training data once, then checks accuracy on unseen data.",
+      note: JOB_NOTES[job],
       lines: block(
-        folder
+        (job === "detect" ? `${detectTools("keras").trim()}\n\n` : job === "write" ? `${writeTool("keras").trim()}\n\n` : "") + (folder
           ? `
 def main():
     model = build_network()
@@ -427,8 +571,10 @@ def main():
     model.summary()
     ${compile}
     model.fit(x_train, ${rebuild ? "x_train" : "y_train"}, batch_size=BATCH_SIZE, epochs=EPOCHS, validation_data=(x_test, ${rebuild ? "x_test" : "y_test"}))
-    model.save("model.keras")
-    return model`,
+    model.save("model.keras")${job === "detect" ? `
+    found, right = score_boxes(model, x_test, y_test)
+    print(f"objects found {found:.1%}  guesses right {right:.1%}")` : ""}${FINISH[job]}
+    return model`),
       ),
     },
     { title: "Run", note: "Train it and save the result to model.keras.", lines: block(`if __name__ == "__main__":\n    main()`), notebook: block("model = main()") },
@@ -439,8 +585,8 @@ export function generate(p: Project, framework: Framework, a = analyze(p)): Gene
   if (!a.ok) return { ok: false, error: a.problem?.message ?? "Connect your layers to the output first." };
   const d = resolveData(p.data);
   const sections = framework === "pytorch" ? torchSections(p, a, d) : kerasSections(p, a, d);
-  const needs = framework === "pytorch" ? `torch${d.kind === "image" ? " torchvision" : ""}` : "keras tensorflow";
-  const extra = d.id === "csv" ? " pandas" : "";
+  const needs = framework === "pytorch" ? `torch${d.kind === "image" && d.task !== "detect" ? " torchvision" : ""}` : "keras tensorflow";
+  const extra = d.id === "csv" ? " pandas" : d.task === "detect" ? " numpy matplotlib pillow" : "";
   const intro = block(`"""
 ${p.name.replace(/["\\]/g, "'")}
 
@@ -466,7 +612,7 @@ export function toNotebook(p: Project, sections: CodeSection[]): object {
       colab: { provenance: [] },
     },
     cells: [
-      markdown("intro", `# ${p.name}\n\nMade with easy deep learning. Choose **Runtime → Run all** to train it.${p.data.id === "csv" ? "\n\nUpload your spreadsheet to the Files panel as `data.csv` first." : ""}${p.data.id === "images" ? "\n\nUpload your images to `data/train` and `data/test` first, with one folder per class." : ""}`),
+      markdown("intro", `# ${p.name}\n\nMade with easy deep learning. Choose **Runtime → Run all** to train it.${p.data.id === "csv" ? "\n\nUpload your spreadsheet to the Files panel as `data.csv` first." : ""}${p.data.id === "images" ? "\n\nUpload your images to `data/train` and `data/test` first, with one folder per class." : ""}${p.data.id === "boxes" ? "\n\nUpload your pictures to `data/images/train` and `data/images/val`, and their YOLO labels to `data/labels/train` and `data/labels/val` first." : ""}${p.data.id === "text" ? "\n\nTo learn from your own writing, upload it to the Files panel as `data.txt` first." : ""}`),
       ...sections.flatMap((s, i) => [
         markdown(`note-${i}`, `## ${s.title}\n\n${s.note}`),
         { cell_type: "code", id: `code-${i}`, metadata: {}, execution_count: null, outputs: [], source: source((s.notebook ?? s.lines).map((l) => l.text).join("\n")) },

@@ -1,4 +1,4 @@
-import type { DataConfig, DatasetId, Tensor } from "./types";
+import type { DataConfig, DatasetId, Task, Tensor } from "./types";
 import type { NetContext } from "./layers";
 
 export type DataKind = "image" | "points" | "series" | "tokens" | "table";
@@ -8,6 +8,7 @@ export type Dataset = {
   name: string;
   blurb: string;
   kind: DataKind;
+  task: Task;
   input: Tensor;
   classNames: string[];
   vocab: number;
@@ -27,7 +28,10 @@ export const NEGATIVE = ["boring", "awful", "slow", "clumsy", "bland", "messy", 
 const FILLER = ["the", "film", "story", "acting", "was", "and", "music", "ending", "very", "plot", "it", "cast"];
 export const VOCAB = ["", "not", ...POSITIVE, ...NEGATIVE, ...FILLER];
 
-type Fixed = Omit<Dataset, "id" | "input" | "classNames" | "vocab"> & Partial<Pick<Dataset, "input" | "classNames" | "vocab">>;
+/** Line break plus the printable keyboard characters. Id 0 is the line break. */
+export const CHARACTER_COUNT = 96;
+
+type Fixed = Omit<Dataset, "id" | "input" | "classNames" | "vocab" | "task"> & Partial<Pick<Dataset, "input" | "classNames" | "vocab" | "task">>;
 
 const BASE: Record<DatasetId, Fixed> = {
   digits: {
@@ -92,6 +96,29 @@ const BASE: Record<DatasetId, Fixed> = {
     kind: "image",
     note: "Upload the pictures to Colab in data/train and data/test, with one folder per class.",
   },
+  shapes: {
+    name: "Find shapes",
+    blurb: "Put a box around every circle, square and triangle. Generated, so nothing to download.",
+    kind: "image",
+    task: "detect",
+    input: { shape: [3, 64, 64] },
+    classNames: ["Circle", "Square", "Triangle"],
+  },
+  boxes: {
+    name: "Your boxed photos",
+    blurb: "Find objects in your own pictures, labeled in the YOLO format.",
+    kind: "image",
+    task: "detect",
+    note: "Upload pictures to data/images/train and data/images/val, and the YOLO .txt labels to data/labels/train and data/labels/val. A Roboflow YOLO export unzipped into data works too.",
+  },
+  text: {
+    name: "Write text",
+    blurb: "Learn to write one letter at a time, from Shakespeare or your own text.",
+    kind: "tokens",
+    task: "write",
+    vocab: CHARACTER_COUNT,
+    note: "To learn from your own writing, upload it to Colab as data.txt. Otherwise it downloads a little Shakespeare.",
+  },
 };
 
 export const DATASET_IDS = Object.keys(BASE) as DatasetId[];
@@ -107,17 +134,21 @@ export function resolveData(cfg: DataConfig): Dataset {
   if (cfg.id === "csv") {
     input = { shape: [Math.max(1, cfg.columns?.length ?? 4)] };
     classNames = cfg.classNames ?? ["Class A", "Class B"];
-  } else if (cfg.id === "images") {
-    const size = cfg.size ?? 64;
+  } else if (cfg.id === "text") {
+    input = { shape: [cfg.size ?? 64], tokens: true };
+    classNames = [];
+  } else if (cfg.id === "images" || cfg.id === "boxes") {
+    const size = cfg.size ?? (cfg.id === "boxes" ? 128 : 64);
     input = { shape: [cfg.channels ?? 3, size, size] };
     classNames = cfg.classNames ?? ["Class A", "Class B"];
   }
-  return { ...base, id: cfg.id, input: input!, classNames: classNames!, vocab: base.vocab ?? 0 };
+  return { ...base, id: cfg.id, input: input!, classNames: classNames!, vocab: base.vocab ?? 0, task: base.task ?? "classify" };
 }
 
 export const netContext = (d: Dataset): NetContext => ({
   input: d.input,
   classes: d.classNames.length,
+  task: d.task,
   vocab: d.vocab,
 });
 

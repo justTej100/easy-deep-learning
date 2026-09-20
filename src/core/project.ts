@@ -34,11 +34,13 @@ export function cleanTraining(raw: unknown): TrainConfig {
 export function cleanData(raw: unknown): DataConfig {
   const d = isObj(raw) ? raw : {};
   if (!isDatasetId(d.id)) return { id: "digits" };
-  if (d.id !== "csv" && d.id !== "images") return { id: d.id };
+  if (d.id === "text") return { id: "text", size: Math.round(number(d.size, 8, 256, 64)) };
+  if (d.id !== "csv" && d.id !== "images" && d.id !== "boxes") return { id: d.id };
   const classNames = [...new Set(texts(d.classNames, 1000))];
-  const classes = classNames.length >= 2 ? classNames : ["Class A", "Class B"];
-  if (d.id === "images") {
-    return { id: "images", channels: d.channels === 1 ? 1 : 3, size: Math.round(number(d.size, 8, 256, 64)), classNames: classes };
+  // A detector can look for one kind of thing; a label needs an alternative.
+  const classes = classNames.length >= (d.id === "boxes" ? 1 : 2) ? classNames : ["Class A", "Class B"];
+  if (d.id !== "csv") {
+    return { id: d.id, channels: d.channels === 1 ? 1 : 3, size: Math.round(number(d.size, 8, 256, d.id === "boxes" ? 128 : 64)), classNames: classes };
   }
   const columns = [...new Set(texts(d.columns, 512))];
   return { id: "csv", columns: columns.length ? columns : ["feature"], labelColumn: text(d.labelColumn) || "label", classNames: classes };
