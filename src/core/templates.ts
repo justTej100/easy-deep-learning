@@ -40,6 +40,27 @@ function wired(id: string, name: string, blurb: string, data: DataConfig["id"], 
 
 export const TEMPLATES: Template[] = [
   fromRecipe("digit-cnn", "Digit reader", "A small conv net. The best place to start.", "digits", "conv 8 3x3 > relu > pool > conv 16 3x3 > relu > pool > flatten > dense 32 > relu"),
+  wired(
+    "yolo",
+    "Object finder (YOLO)",
+    "A small YOLO-style detector that draws boxes around shapes.",
+    "shapes",
+    [
+      ["stem", "ConvBlock", { filters: 16, stride: 2 }],
+      ["down1", "ConvBlock", { filters: 32, stride: 2 }],
+      ["csp1", "CSPBlock", { filters: 32, depth: 1 }],
+      ["down2", "ConvBlock", { filters: 64, stride: 2 }],
+      ["csp2", "CSPBlock", { filters: 64, depth: 1 }],
+      ["sppf", "PyramidPool"],
+      ["up", "Upsample", { scale: 2 }],
+      ["join", "Concat"],
+      ["csp3", "CSPBlock", { filters: 48, depth: 1 }],
+    ],
+    ["input>stem>down1>csp1>down2>csp2>sppf>up>join>csp3>output", "csp1>join"],
+    { epochs: 15 },
+  ),
+  fromRecipe("gpt", "Tiny GPT", "Learns to write Shakespeare one letter at a time.", "text", "embed 128 > position > gpt 3 4 512 > layernorm", { lr: 0.001, batchSize: 64, epochs: 10 }),
+  fromRecipe("vit", "Vision transformer", "Cuts a digit into tiles and reads them like words.", "digits", "patches 4 48 > position > transformer 2 4 96 > layernorm > globalavg", { lr: 0.001, batchSize: 64, epochs: 10 }),
   fromRecipe("clothing-cnn", "Clothing sorter", "The same idea, with dropout to stop memorizing.", "fashion", "conv 12 3x3 > relu > pool > conv 24 3x3 > relu > pool > flatten > dense 48 > relu > dropout 0.25"),
   fromRecipe("spiral-mlp", "Spiral untangler", "Dense layers only. The fastest one to train.", "spiral", "dense 24 > tanh > dense 24 > tanh", { lr: 0.01, epochs: 30 }),
   wired(
@@ -82,6 +103,7 @@ export const TEMPLATES: Template[] = [
   fromRecipe("review-transformer", "Review reader", "A tiny transformer that reads sentiment.", "reviews", "embed 24 > position > transformer 1 2 48 > globalavg", { lr: 0.003, epochs: 20 }),
   fromRecipe("lenet", "LeNet-5", "The 1998 classic that read bank checks.", "digits", "conv 6 5x5 pad2 > tanh > avgpool > conv 16 5x5 pad0 > tanh > avgpool > flatten > dense 120 > tanh > dense 84 > tanh"),
   fromRecipe("photo-cnn", "Photo classifier", "A deeper net for color photos.", "cifar10", "conv 32 > batchnorm > relu > pool > conv 64 > batchnorm > relu > pool > conv 128 > batchnorm > relu > globalavg > dropout 0.3", { batchSize: 64, epochs: 15, lr: 0.001 }),
+  fromRecipe("mobilenet", "MobileNet-style", "Depthwise convolutions: far fewer weights for color photos.", "cifar10", "conv 32 > batchnorm > relu > depthwise 64 > batchnorm > relu > depthwise 128 3 2 > batchnorm > relu > depthwise 128 > batchnorm > relu > depthwise 256 3 2 > batchnorm > relu > globalavg", { batchSize: 64, epochs: 15, lr: 0.002 }),
 ];
 
 export const starterProject = () => TEMPLATES[0].build();
