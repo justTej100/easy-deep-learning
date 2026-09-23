@@ -157,6 +157,7 @@ const CURVES: Partial<Record<LayerType, string>> = {
   ReLU: "M24 32 H38 L50 18",
   LeakyReLU: "M24 35 L38 31 L50 18",
   GELU: "M24 31 C32 31 34 36 39 31 L50 17",
+  SiLU: "M24 30 C31 31 34 37 40 31 L50 17",
   Sigmoid: "M24 37 C36 37 40 19 52 19",
   Tanh: "M24 38 C37 38 39 18 52 18",
 };
@@ -215,6 +216,23 @@ function Slim({ type, params }: GlyphProps) {
   );
 }
 
+/** A picture split into cells, with the boxes a detector would draw. */
+function Boxes({ shape }: { shape: number[] }) {
+  const cells = Math.min(8, Math.max(2, shape[1]));
+  const size = 84;
+  const [x, y] = [CX - size / 2, CY - size / 2];
+  return (
+    <g>
+      <rect className="g-sheet" x={x} y={y} width={size} height={size} rx={3} />
+      {range(cells - 1).map((i) => (
+        <path key={i} className="g-gap" d={`M${x + ((i + 1) * size) / cells} ${y} v${size} M${x} ${y + ((i + 1) * size) / cells} h${size}`} />
+      ))}
+      <rect className="g-window" x={x + 9} y={y + 13} width={34} height={28} rx={2} />
+      <rect className="g-window" x={x + 47} y={y + 45} width={26} height={30} rx={2} />
+    </g>
+  );
+}
+
 function Regular({ type, params, ins, out, classNames }: GlyphProps) {
   if (!out) {
     return (
@@ -236,6 +254,68 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
             return <rect className="g-window" x={x + w * 0.16} y={y + h * 0.18} width={k} height={k} rx={1} />;
           }}
         </Sheets>
+      );
+    case "ConvBlock":
+    case "DepthwiseConv":
+      return (
+        <Sheets shape={out.shape}>
+          {({ x, y, w, h }) =>
+            type === "ConvBlock" ? (
+              range(3).map((i) => <rect key={i} className="g-window" x={x + w * (0.14 + i * 0.26)} y={y + h * 0.36} width={w * 0.18} height={h * 0.28} rx={1.5} />)
+            ) : (
+              <>
+                <rect className="g-window" x={x + w * 0.16} y={y + h * 0.16} width={w * 0.34} height={h * 0.34} rx={1} />
+                <rect className="g-window" x={x + w * 0.66} y={y + h * 0.66} width={w * 0.14} height={h * 0.14} rx={1} />
+              </>
+            )
+          }
+        </Sheets>
+      );
+    case "CSPBlock":
+      return (
+        <Sheets shape={out.shape}>
+          {({ x, y, w, h }) => (
+            <g>
+              <path className="g-line" d={`M${x + w * 0.14} ${y + h * 0.72} H${x + w * 0.86} M${x + w * 0.2} ${y + h * 0.72} C${x + w * 0.2} ${y + h * 0.2} ${x + w * 0.8} ${y + h * 0.2} ${x + w * 0.8} ${y + h * 0.72}`} />
+              <rect className="g-window" x={x + w * 0.38} y={y + h * 0.58} width={w * 0.24} height={h * 0.28} rx={1.5} />
+            </g>
+          )}
+        </Sheets>
+      );
+    case "PyramidPool":
+      return (
+        <Sheets shape={out.shape}>
+          {({ x, y, w, h }) => (
+            <g>
+              {[0.8, 0.52, 0.24].map((s) => (
+                <rect key={s} className="g-line" x={x + (w * (1 - s)) / 2} y={y + (h * (1 - s)) / 2} width={w * s} height={h * s} rx={1.5} />
+              ))}
+            </g>
+          )}
+        </Sheets>
+      );
+    case "Upsample":
+      return (
+        <Sheets shape={out.shape}>
+          {({ x, y, w, h }) => (
+            <path
+              className="g-line"
+              d={`M${x + w * 0.36} ${y + h * 0.64} L${x + w * 0.14} ${y + h * 0.86} m0 ${-h * 0.18} v${h * 0.18} h${w * 0.18} M${x + w * 0.64} ${y + h * 0.36} L${x + w * 0.86} ${y + h * 0.14} m${-w * 0.18} 0 h${w * 0.18} v${h * 0.18}`}
+            />
+          )}
+        </Sheets>
+      );
+    case "PatchEmbed":
+      return (
+        <g>
+          {range(9).map((i) => (
+            <rect key={i} className="g-sheet" x={12 + (i % 3) * 14} y={CY - 20 + Math.floor(i / 3) * 14} width={11.5} height={11.5} rx={1.5} />
+          ))}
+          <path className="g-line" d={`M59 ${CY} H70 m-4 -4 l4 4 l-4 4`} />
+          {range(5).map((i) => (
+            <rect key={i} className="g-sheet" x={77 + i * 9} y={CY - 24} width={7} height={48} rx={1.5} />
+          ))}
+        </g>
       );
     case "MaxPool2d":
     case "AvgPool2d":
@@ -298,7 +378,7 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
         </g>
       );
     case "Output":
-      return params.goal === "rebuild" ? <Shape out={out} /> : <Labels names={classNames} />;
+      return params.goal !== "rebuild" && out.shape.length === 3 ? <Boxes shape={out.shape} /> : params.goal === "rebuild" || out.shape.length === 2 ? <Shape out={out} /> : <Labels names={classNames} />;
     case "Input":
       if (out.shape.length === 1 && out.shape[0] === 2 && !out.tokens) {
         return (
