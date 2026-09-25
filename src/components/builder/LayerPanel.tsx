@@ -6,7 +6,7 @@ import { NumberField } from "./NumberField";
 import type { Edit } from "./useProject";
 
 const describe = (t: Tensor) => {
-  if (t.tokens) return `${t.shape[0]} word ids`;
+  if (t.tokens) return `${t.shape[0]} ids`;
   if (t.shape.length === 3) return `${t.shape[0]} map${t.shape[0] === 1 ? "" : "s"} of ${t.shape[1]}×${t.shape[2]}`;
   if (t.shape.length === 2) return `${t.shape[0]} steps of ${t.shape[1]}`;
   return `${t.shape[0].toLocaleString("en-US")} number${t.shape[0] === 1 ? "" : "s"}`;

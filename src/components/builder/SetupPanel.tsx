@@ -46,8 +46,8 @@ export function SetupPanel({ project, analysis, edit }: { project: Project; anal
             <dd>{fmt(d.input.shape)}</dd>
           </div>
           <div>
-            <dt>Classes</dt>
-            <dd>{d.classNames.length}</dd>
+            <dt>{d.task === "write" ? "Different characters" : "Classes"}</dt>
+            <dd>{d.task === "write" ? d.vocab : d.classNames.length}</dd>
           </div>
         </dl>
 
@@ -88,18 +88,26 @@ export function SetupPanel({ project, analysis, edit }: { project: Project; anal
           </>
         )}
 
-        {data.id === "images" && (
+        {data.id === "text" && (
+          <div className="setting">
+            <label htmlFor="window">Reading window</label>
+            <NumberField id="window" value={data.size ?? 64} min={8} max={256} step={8} onChange={(size) => setData({ ...data, size: Math.round(size) })} />
+            <p className="hint">How many letters it sees at once.</p>
+          </div>
+        )}
+
+        {(data.id === "images" || data.id === "boxes") && (
           <>
             <div className="setting">
               <label htmlFor="image-size">Resize to (pixels)</label>
-              <NumberField id="image-size" value={data.size ?? 64} min={8} max={256} step={8} onChange={(size) => setData({ ...data, size })} />
+              <NumberField id="image-size" value={d.input.shape[1]} min={8} max={256} step={8} onChange={(size) => setData({ ...data, size })} />
             </div>
             <div className="setting">
               <label htmlFor="image-color">Color</label>
               <input id="image-color" type="checkbox" role="switch" className="switch" checked={data.channels !== 1} onChange={(e) => setData({ ...data, channels: e.target.checked ? 3 : 1 })} />
             </div>
             <div className="setting stacked">
-              <label htmlFor="image-classes">Class folders, separated by commas</label>
+              <label htmlFor="image-classes">{data.id === "boxes" ? "Objects to find, in the order of your labels" : "Class folders, separated by commas"}</label>
               <input
                 key={d.classNames.join()}
                 id="image-classes"
@@ -107,7 +115,7 @@ export function SetupPanel({ project, analysis, edit }: { project: Project; anal
                 defaultValue={d.classNames.join(", ")}
                 onBlur={(e) => {
                   const names = e.target.value.split(",").map((s) => s.trim()).filter(Boolean);
-                  if (names.length >= 2) setData({ ...data, classNames: names });
+                  if (names.length >= (data.id === "boxes" ? 1 : 2)) setData({ ...data, classNames: names });
                   else e.target.value = d.classNames.join(", ");
                 }}
               />

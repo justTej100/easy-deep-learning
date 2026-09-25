@@ -3,6 +3,12 @@ import type { Project } from "@/core/types";
 import { COLAB_URL, saveNotebook } from "./colab";
 import { Modal } from "./Modal";
 
+const RESULT = {
+  classify: "Accuracy prints after every epoch.",
+  detect: "When it finishes, it draws the boxes it found.",
+  write: "When it finishes, it writes a few lines for you.",
+};
+
 export function ColabDialog({ project, file, onClose }: { project: Project; file: string; onClose: () => void }) {
   const d = resolveData(project.data);
   return (
@@ -25,8 +31,18 @@ export function ColabDialog({ project, file, onClose }: { project: Project; file
             Open the <strong>Files</strong> panel on the left and upload your pictures to <code>data/train</code> and <code>data/test</code>.
           </li>
         )}
+        {d.id === "boxes" && (
+          <li>
+            Open the <strong>Files</strong> panel on the left and upload pictures to <code>data/images/train</code> and <code>data/images/val</code>, and their labels to <code>data/labels/train</code> and <code>data/labels/val</code>.
+          </li>
+        )}
+        {d.id === "text" && (
+          <li>
+            To use your own writing, open the <strong>Files</strong> panel on the left and upload it as <code>data.txt</code>. Skip this to use Shakespeare.
+          </li>
+        )}
         <li>
-          Choose <strong>Runtime, Run all</strong>. Accuracy prints after every epoch.
+          Choose <strong>Runtime, Run all</strong>. {RESULT[d.task]}
         </li>
       </ol>
       <div className="row">

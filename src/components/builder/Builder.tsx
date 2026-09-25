@@ -9,6 +9,7 @@ import { resolveData } from "@/core/datasets";
 import {
   analyze,
   applyFix,
+  autoFix,
   canConnect,
   connect,
   insertAfter,
@@ -39,6 +40,7 @@ import { Walkthrough } from "./Walkthrough";
 const nodeTypes = { layer: FlowNode };
 const edgeTypes = { flow: FlowEdge };
 const FIT = { padding: 0.12, minZoom: 0.4, maxZoom: 1.1 };
+const ANSWERS = { classify: "pick a label", detect: "find objects", write: "guess the next letter" };
 type Tab = "layer" | "setup" | "code";
 type Sheet = "add" | "details" | null;
 
@@ -61,7 +63,7 @@ function Workspace() {
   const [step, setStep] = useState<number | null>(null);
   const [notice, setNotice] = useState(initial.notice);
 
-  const classNames = useMemo(() => resolveData(project.data).classNames, [project.data]);
+  const { classNames, name: dataName, task } = useMemo(() => resolveData(project.data), [project.data]);
   const current = project.nodes.find((n) => n.id === selected) ?? null;
   const target = project.edges.some((e) => e.id === slot) ? slot : null;
 
@@ -170,7 +172,7 @@ function Workspace() {
       project.nodes.map((node) => {
         const info = analysis.info.get(node.id)!;
         const { w, h } = nodeSize(node.type);
-        const caption = node.type === "Input" ? resolveData(project.data).name : LAYERS[node.type].summary(node.params);
+        const caption = node.type === "Input" ? dataName : LAYERS[node.type].summary(node.params) || (node.type === "Output" ? ANSWERS[task] : "");
         return {
           id: node.id,
           type: "layer",
@@ -183,7 +185,7 @@ function Workspace() {
           data: { node, info, classNames, caption, walking: node.id === walkingId },
         };
       }),
-    [project.nodes, project.data, analysis, selected, classNames, nameOf, walkingId],
+    [project.nodes, dataName, task, analysis, selected, classNames, nameOf, walkingId],
   );
 
   const edges = useMemo<LayerFlowEdge[]>(
@@ -263,8 +265,8 @@ function Workspace() {
 
   const problemFix = analysis.problem && analysis.info.get(analysis.problem.id)!.fix;
   const problemType = analysis.problem && project.nodes.find((n) => n.id === analysis.problem!.id)!.type;
-  /** Nothing to repair, usually because the data changed kind. Branches are fixed by connecting them instead. */
-  const stuck = problemType && !problemFix && !LAYERS[problemType].multi;
+  /** One-click fixes would not get there, usually because the data changed kind. Branches are fixed by connecting them instead. */
+  const stuck = useMemo(() => problemType && !LAYERS[problemType].multi && !analyze(autoFix(project)).ok, [problemType, project]);
 
   return (
     <div className="builder">
@@ -364,7 +366,7 @@ function Workspace() {
               <p>{analysis.problem?.message ?? "Connect your layers to the output."}</p>
               {analysis.problem && (
                 <div className="row">
-                  {problemFix && (
+                  {problemFix && !stuck && (
                     <button type="button" className="btn small" onClick={() => edit((p) => applyFix(p, analysis.problem!.id, problemFix))}>
                       {problemFix.label}
                     </button>
