@@ -6,7 +6,8 @@
 
 For each export: build it, push a batch through, and compare the output shape
 and weight count with what the app shows. Notebooks are run cell by cell, and
-those on generated data are trained for one epoch. Nothing is downloaded.
+those on generated data or small made-up files are trained for one epoch.
+Nothing is downloaded.
 """
 import contextlib
 import io
@@ -21,11 +22,12 @@ folder, framework = pathlib.Path(sys.argv[1]).resolve(), sys.argv[2]
 shard, shards = map(int, sys.argv[3].split("/")) if len(sys.argv) > 3 else (1, 1)
 assert 1 <= shard <= shards, "shards count from 1, for example 1/3 2/3 3/3"
 os.environ.setdefault("KERAS_BACKEND", "torch")
+os.environ.setdefault("MPLBACKEND", "Agg")
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
 torch.set_num_threads(2)
-GENERATED = {"spiral", "circles", "waves", "reviews", "csv"}
+GENERATED = {"spiral", "circles", "waves", "reviews", "csv", "shapes", "boxes", "text"}
 
 
 def write_csv():
@@ -40,6 +42,26 @@ def write_csv():
             "kind": rng.choice(["a", "b"], 60),
         }
     ).to_csv("data.csv", index=False)
+
+
+def write_text():
+    pathlib.Path("data.txt").write_text("The quick brown fox jumps over the lazy dog.\n" * 60)
+
+
+def write_boxes():
+    """One bright square per picture, in both folder layouts the export accepts."""
+    from PIL import Image
+
+    rng = np.random.default_rng(0)
+    for images, labels in (("data/images/train", "data/labels/train"), ("data/valid/images", "data/valid/labels")):
+        for folder in (images, labels):
+            pathlib.Path(folder).mkdir(parents=True)
+        for i in range(12):
+            picture = rng.integers(0, 60, (40, 60), dtype="uint8")
+            picture[10:30, 15:45] = 220
+            Image.fromarray(picture).save(f"{images}/{i}.png")
+            if i:  # a picture without a label file has nothing in it
+                pathlib.Path(f"{labels}/{i}.txt").write_text("0 0.5 0.5 0.5 0.5\n")
 
 
 def batch(meta):
@@ -87,6 +109,8 @@ files = sorted(folder.glob(f"*.{framework}.py"))[shard - 1 :: shards]
 assert files, "No exports found."
 os.chdir(tempfile.mkdtemp())
 write_csv()
+write_text()
+write_boxes()
 failed = 0
 for path in files:
     try:

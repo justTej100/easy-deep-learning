@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { DATASET_IDS, describeTable, parseCsv } from "@/core/datasets";
-import { analyze, branchCandidates, canConnect, connect, insertAfter, insertOnEdge, layout, makeNode, nodeSize, removeNodes, sourcesOf } from "@/core/graph";
+import { analyze, autoFix, branchCandidates, canConnect, connect, insertAfter, insertOnEdge, layout, makeEdge, makeNode, nodeSize, removeNodes, sourcesOf } from "@/core/graph";
 import { generate } from "@/core/codegen";
-import { readHash, readProject, shareHash } from "@/core/project";
+import { cleanData, readHash, readProject, shareHash } from "@/core/project";
 import { buildChain, parseRecipe, starterFor, toRecipe } from "@/core/recipe";
 import { TEMPLATES, starterProject } from "@/core/templates";
-import type { Project } from "@/core/types";
+import type { DatasetId, Project } from "@/core/types";
 import { ZOO } from "./zoo";
 
 const types = (p: Project) => analyze(p).order.map((id) => p.nodes.find((n) => n.id === id)!.type);
@@ -92,6 +92,34 @@ describe("recipes", () => {
     if (text === null) return;
     const again = buildChain(parseRecipe(text).layers, { name: "t", data: p.data, goal: parseRecipe(text).goal });
     expect(again.nodes.filter((n) => n.type !== "Output").map((n) => [n.type, n.params])).toEqual(p.nodes.filter((n) => n.type !== "Output").map((n) => [n.type, n.params]));
+  });
+});
+
+describe("finding objects and writing text", () => {
+  const forData = (id: DatasetId, text: string) => {
+    const layers = parseRecipe(text).layers;
+    const nodes = [makeNode("Input", undefined, "input"), ...layers.map((l, i) => makeNode(l.type, l.params, `l${i}`)), makeNode("Output", undefined, "output")];
+    return { ...starterProject(), data: { id }, nodes, edges: nodes.slice(1).map((n, i) => makeEdge(nodes[i].id, n.id)) };
+  };
+
+  it("a detector answers with 5 numbers plus the classes for every cell", () => {
+    const a = analyze(forData("shapes", "conv 8 > pool 8"));
+    expect(a.info.get("output")!.out!.shape).toEqual([8, 8, 8]);
+    expect(analyze(forData("shapes", "conv 8 > flatten")).problem?.message).toMatch(/feature maps/);
+  });
+
+  it.each(["transformer 1 2 8", "attention 2", "bigru 8", "gru 8", "conv1d 8", "loop"])("a writing network cannot use %s as it is, and the fix works", (layer) => {
+    const p = forData("text", `embed 8 > ${layer}`);
+    const a = analyze(p);
+    expect(a.problem?.id).toBe("l1");
+    const fixed = autoFix(p);
+    expect(analyze(fixed).problem).toBeNull();
+    expect(fixed.nodes.map((n) => n.type)).not.toEqual(expect.arrayContaining(["TransformerEncoder"]));
+  });
+
+  it("keeps a single class for a detector but not for a classifier", () => {
+    expect(cleanData({ id: "boxes", classNames: ["cat"] }).classNames).toEqual(["cat"]);
+    expect(cleanData({ id: "images", classNames: ["cat"] }).classNames).toHaveLength(2);
   });
 });
 
