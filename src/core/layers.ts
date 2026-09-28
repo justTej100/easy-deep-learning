@@ -25,6 +25,7 @@ import {
   type Category,
   type LayerDef,
 } from "./kit";
+import { MIXING_DEFS } from "./mixing";
 import { VISION_DEFS, sameSize } from "./vision";
 import type { LayerType, Params } from "./types";
 
@@ -989,6 +990,7 @@ const DEFS: LayerDef[] = [
   },
   // The everyday layers come first in the palette.
   ...VISION_DEFS,
+  ...MIXING_DEFS,
 ];
 
 export const LAYERS = Object.fromEntries(DEFS.map((d) => [d.type, d])) as Record<LayerType, LayerDef>;
