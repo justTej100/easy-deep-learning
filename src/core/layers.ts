@@ -1,159 +1,34 @@
-import type { LayerType, ParamValue, Params, Task, Tensor } from "./types";
-
 /**
  * Single source of truth for every layer: settings, shape rule, parameter
  * count, and the PyTorch / Keras code it turns into. scripts/check_exports.py
  * runs that code for real and compares it with the shapes and counts here.
  */
+import {
+  FLATTEN_FIX,
+  convNorm,
+  denseParams,
+  fmt,
+  half,
+  headsError,
+  kerasLayer,
+  last,
+  loopHeads,
+  n,
+  need,
+  num,
+  oddKernel,
+  product,
+  py,
+  tokensError,
+  torchModule,
+  transformerLayerParams,
+  type Category,
+  type LayerDef,
+} from "./kit";
+import { VISION_DEFS, sameSize } from "./vision";
+import type { LayerType, Params } from "./types";
 
-export type Category =
-  | "io"
-  | "conv"
-  | "pool"
-  | "dense"
-  | "sequence"
-  | "activation"
-  | "regularize"
-  | "combine";
-
-export const CATEGORIES: Record<Category, string> = {
-  io: "Start and end",
-  conv: "Convolution",
-  pool: "Pooling and shape",
-  dense: "Dense",
-  sequence: "Sequence",
-  activation: "Activation",
-  regularize: "Stabilize",
-  combine: "Combine",
-};
-
-export type Field = { key: string; label: string; help: string } & (
-  | { kind: "number"; min: number; max: number; step?: number }
-  | { kind: "select"; options: Array<{ value: string; label: string }> }
-  | { kind: "toggle" }
-);
-
-export type Fix =
-  | { label: string; kind: "insert"; type: LayerType }
-  | { label: string; kind: "set"; key: string; value: ParamValue }
-  | { label: string; kind: "swap"; type: LayerType }
-  | { label: string; kind: "remove" };
-
-export type Infer = { out: Tensor } | { error: string; fix?: Fix };
-
-export type NetContext = { input: Tensor; classes: number; vocab: number; task: Task };
-
-export type EmitContext = {
-  /** attribute / layer name, e.g. conv1 */
-  name: string;
-  /** variables holding the inputs */
-  xs: string[];
-  /** variable that receives the output */
-  out: string;
-  ins: Tensor[];
-  outShape: number[];
-  p: Params;
-  ctx: NetContext;
-};
-
-export type TorchCode = { init: string[]; forward: string[]; helpers?: Array<"conv_block" | "csp" | "pyramid"> };
-export type KerasCode = { lines: string[]; helpers?: Array<"positions" | "transformer" | "conv_block" | "csp" | "pyramid"> };
-
-export type LayerDef = {
-  type: LayerType;
-  /** short, lowercase stem for generated names */
-  stem: string;
-  label: string;
-  category: Category;
-  /** drawn as a slim block: it does not change the shape */
-  slim?: boolean;
-  /** lets a step see later steps, which is cheating when the job is to guess the next one */
-  peeks?: (p: Params) => boolean;
-  peekFix?: Fix;
-  /** accepts two or more inputs */
-  multi?: boolean;
-  what: string;
-  why: string;
-  analogy: string;
-  fields: Field[];
-  defaults: Params;
-  infer: (ins: Tensor[], p: Params, ctx: NetContext) => Infer;
-  params: (ins: Tensor[], p: Params, ctx: NetContext) => number;
-  summary: (p: Params) => string;
-  torch: (c: EmitContext) => TorchCode;
-  keras: (c: EmitContext) => KerasCode;
-};
-
-export const fmt = (shape: number[]) => shape.join("×");
-export const product = (shape: number[]) => shape.reduce((a, b) => a * b, 1);
-export const last = (shape: number[]) => shape[shape.length - 1];
-
-const n = (p: Params, key: string) => Number(p[key]);
-
-const num = (
-  key: string,
-  label: string,
-  help: string,
-  min: number,
-  max: number,
-  step?: number,
-): Field => ({ kind: "number", key, label, help, min, max, step });
-
-/** Odd sizes only, so the maps stay centered. */
-const oddKernel = (help: string): Field => ({
-  kind: "select",
-  key: "kernel",
-  label: "Filter size",
-  help,
-  options: ["1", "3", "5", "7"].map((value) => ({ value, label: `${value}×${value}` })),
-});
-
-const half = (v: number) => Math.max(1, Math.floor(v / 2));
-/** Weights in a conv without bias followed by batch norm. */
-const convNorm = (i: number, o: number, k: number) => i * o * k * k + 2 * o;
-
-const FLATTEN_FIX: Fix = { kind: "insert", type: "Flatten", label: "Add a Flatten before it" };
-const EMBED_FIX: Fix = { kind: "insert", type: "Embedding", label: "Add an Embedding before it" };
-
-const tokensError = (label: string): Infer => ({
-  error: `${label} got word ids. Turn them into vectors with an Embedding first.`,
-  fix: EMBED_FIX,
-});
-
-/** Guard: the input must be real numbers with one of the given ranks. */
-function need(label: string, t: Tensor, ranks: number[], wants: string, fix?: Fix): Infer | null {
-  if (t.tokens) return tokensError(label);
-  if (ranks.includes(t.shape.length)) return null;
-  return { error: `${label} needs ${wants}, but it is receiving ${fmt(t.shape)}.`, fix };
-}
-
-const torchModule = (c: EmitContext, ctor: string): TorchCode => ({
-  init: [`self.${c.name} = ${ctor}`],
-  forward: [`${c.out} = self.${c.name}(${c.xs[0]})`],
-});
-
-const kerasLayer = (c: EmitContext, ctor: string): KerasCode => ({
-  lines: [`${c.out} = ${ctor}(${c.xs[0]})`],
-});
-
-const py = (v: boolean) => (v ? "True" : "False");
-const denseParams = (i: number, o: number) => i * o + o;
-
-export const transformerLayerParams = (d: number, ff: number) =>
-  4 * (d * d + d) + denseParams(d, ff) + denseParams(ff, d) + 4 * d;
-
-/** Largest usable head count for a loop block over a sequence of width d. */
-export const loopHeads = (d: number) => (d % 4 === 0 ? 4 : d % 2 === 0 ? 2 : 1);
-
-function headsError(label: string, d: number, heads: number): Infer | null {
-  if (d % heads === 0) return null;
-  let best = heads;
-  while (d % best !== 0) best--;
-  return {
-    error: `${label} splits ${d} features across its heads, and ${d} does not divide by ${heads}.`,
-    fix: { kind: "set", key: "heads", value: best, label: `Use ${best} head${best === 1 ? "" : "s"}` },
-  };
-}
+export * from "./kit";
 
 function activation(
   type: LayerType,
@@ -307,6 +182,7 @@ function transformer(type: "TransformerEncoder" | "TransformerDecoder", label: s
       headsError(label, last(t.shape), n(p, "heads")) ?? { out: { shape: t.shape } },
     params: ([t], p) => n(p, "layers") * transformerLayerParams(last(t.shape), n(p, "ff")),
     summary: (p) => `${p.layers} blocks, ${p.heads} heads`,
+    state: causal ? (d, p) => ({ perStep: 2 * d * n(p, "layers") }) : undefined,
     torch: (c) => ({
       init: [
         `self.${c.name} = nn.TransformerEncoder(`,
@@ -358,15 +234,19 @@ const DEFS: LayerDef[] = [
     why: "One filter is reused everywhere, so it learns edges and textures with very few weights.",
     analogy: "Running a magnifying glass over a photo, looking for one thing at a time.",
     fields: [
-      num("filters", "Filters", "How many different patterns to look for.", 1, 512),
+      num("filters", "Filters", "How many different patterns to look for.", 1, 2048),
       num("kernel", "Filter size", "Width of the square each filter sees.", 1, 11),
       num("stride", "Step", "How far the filter moves. 2 halves the image.", 1, 4),
       num("padding", "Padding", "Blank border. Half the filter size keeps the image the same size.", 0, 8),
+      num("groups", "Groups", "Splits the channels into groups that do not see each other. AlexNet used 2 to fit on two graphics cards.", 1, 512),
     ],
-    defaults: { filters: 16, kernel: 3, stride: 1, padding: 1 },
+    defaults: { filters: 16, kernel: 3, stride: 1, padding: 1, groups: 1 },
     infer: ([t], p) => {
       const bad = need("Conv 2D", t, [3], "an image or feature maps (channels×height×width)");
       if (bad) return bad;
+      if (t.shape[0] % n(p, "groups") || n(p, "filters") % n(p, "groups")) {
+        return { error: `${t.shape[0]} channels in and ${p.filters} out cannot both be split into ${p.groups} groups.`, fix: { kind: "set", key: "groups", value: 1, label: "Use one group" } };
+      }
       const dim = (s: number) => Math.floor((s + 2 * n(p, "padding") - n(p, "kernel")) / n(p, "stride")) + 1;
       const [, h, w] = t.shape;
       if (dim(h) < 1 || dim(w) < 1) {
@@ -377,17 +257,17 @@ const DEFS: LayerDef[] = [
       }
       return { out: { shape: [n(p, "filters"), dim(h), dim(w)] } };
     },
-    params: ([t], p) => denseParams(t.shape[0] * n(p, "kernel") ** 2, n(p, "filters")),
+    params: ([t], p) => denseParams((t.shape[0] / n(p, "groups")) * n(p, "kernel") ** 2, n(p, "filters")),
     summary: (p) => `${p.filters} filters, ${p.kernel}×${p.kernel}`,
     torch: (c) =>
-      torchModule(c, `nn.Conv2d(${c.ins[0].shape[0]}, ${c.p.filters}, kernel_size=${c.p.kernel}, stride=${c.p.stride}, padding=${c.p.padding})`),
+      torchModule(c, `nn.Conv2d(${c.ins[0].shape[0]}, ${c.p.filters}, kernel_size=${c.p.kernel}, stride=${c.p.stride}, padding=${c.p.padding}${c.p.groups === 1 ? "" : `, groups=${c.p.groups}`})`),
     keras: (c) => {
       const same = c.p.stride === 1 && 2 * n(c.p, "padding") === n(c.p, "kernel") - 1;
       const pad = n(c.p, "padding") > 0 && !same;
       return {
         lines: [
           ...(pad ? [`${c.out} = layers.ZeroPadding2D(${c.p.padding})(${c.xs[0]})`] : []),
-          `${c.out} = layers.Conv2D(${c.p.filters}, ${c.p.kernel}, strides=${c.p.stride}, padding="${same ? "same" : "valid"}")(${pad ? c.out : c.xs[0]})`,
+          `${c.out} = layers.Conv2D(${c.p.filters}, ${c.p.kernel}, strides=${c.p.stride}, padding="${same ? "same" : "valid"}"${c.p.groups === 1 ? "" : `, groups=${c.p.groups}`})(${pad ? c.out : c.xs[0]})`,
         ],
       };
     },
@@ -595,6 +475,25 @@ const DEFS: LayerDef[] = [
       ],
     }),
     keras: (c) => kerasLayer(c, `layers.GlobalAveragePooling${c.ins[0].shape.length === 3 ? "2D" : "1D"}()`),
+  },
+  {
+    type: "GlobalMaxPool",
+    stem: "global_max",
+    label: "Global Max",
+    category: "pool",
+    what: "Keeps the single strongest value of each channel or feature.",
+    why: "Answers whether a pattern showed up anywhere at all. Text networks use it to catch one telling phrase.",
+    analogy: "Judging a high jumper by the best jump, not the average.",
+    fields: [],
+    defaults: {},
+    infer: ([t]) =>
+      need("Global Max", t, [2, 3], "feature maps or a sequence", { kind: "remove", label: "Remove this layer" }) ?? {
+        out: { shape: [t.shape.length === 3 ? t.shape[0] : t.shape[1]] },
+      },
+    params: () => 0,
+    summary: () => "one per channel",
+    torch: (c) => ({ init: [], forward: [`${c.out} = ${c.xs[0]}.amax(dim=${c.ins[0].shape.length === 3 ? "(2, 3)" : "1"})  # the strongest value anywhere`] }),
+    keras: (c) => kerasLayer(c, `layers.GlobalMaxPooling${c.ins[0].shape.length === 3 ? "2D" : "1D"}()`),
   },
   {
     type: "Flatten",
@@ -823,6 +722,15 @@ const DEFS: LayerDef[] = [
     why: "The usual choice in YOLO and other recent image models.",
     analogy: "A ramp with a small dip at the start.",
   }),
+  {
+    ...activation("SiTU", "SiTU", "", "", {
+      what: "SiLU with a soft ceiling, so large values level off.",
+      why: "Kimi K3 uses it inside its experts. The ceiling keeps values from running away in a very large model.",
+      analogy: "A ramp that flattens into a plateau.",
+    }),
+    torch: (c) => ({ init: [], forward: [`${c.out} = 4 * torch.tanh(${c.xs[0]} / 4) * torch.sigmoid(${c.xs[0]})`] }),
+    keras: (c) => ({ lines: [`${c.out} = 4 * ops.tanh(${c.xs[0]} / 4) * ops.sigmoid(${c.xs[0]})`] }),
+  },
   activation("Sigmoid", "Sigmoid", "nn.Sigmoid()", `layers.Activation("sigmoid")`, {
     what: "Squeezes each value between 0 and 1.",
     why: "Useful for gates and independent yes/no answers.",
@@ -1049,15 +957,17 @@ const DEFS: LayerDef[] = [
         return { out: { shape: [t.shape[0], ctx.vocab] } };
       }
       if (p.goal === "rebuild" && ctx.input.tokens) return { error: "Text cannot be rebuilt here.", fix: { kind: "set", key: "goal", value: "classify", label: "Set the goal to Answer" } };
+      if (p.goal === "rebuild" && sameSize(t.shape, ctx.input.shape)) return { out: { shape: ctx.input.shape } };
       return need("Output", t, [1], "a plain list of numbers", FLATTEN_FIX) ?? { out: { shape: p.goal === "rebuild" ? ctx.input.shape : [ctx.classes] } };
     },
     params: ([t], p, ctx) => {
-      if (p.goal === "rebuild") return denseParams(t.shape[0], product(ctx.input.shape));
+      if (p.goal === "rebuild") return denseParams(t.shape[0], sameSize(t.shape, ctx.input.shape) ? ctx.input.shape[0] : product(ctx.input.shape));
       if (ctx.task === "detect") return denseParams(t.shape[0], 5 + ctx.classes);
       return denseParams(last(t.shape), ctx.task === "write" ? ctx.vocab : ctx.classes);
     },
     summary: (p) => (p.goal === "rebuild" ? "rebuild input" : ""),
     torch: (c) => {
+      if (c.p.goal === "rebuild" && sameSize(c.ins[0].shape, c.outShape)) return torchModule(c, `nn.Conv2d(${c.ins[0].shape[0]}, ${c.outShape[0]}, kernel_size=1)`);
       if (c.p.goal === "rebuild") {
         const reshape = c.outShape.length > 1 ? `.reshape(-1, ${c.outShape.join(", ")})` : "";
         return {
@@ -1070,12 +980,15 @@ const DEFS: LayerDef[] = [
     },
     keras: (c) => {
       const s = c.outShape;
+      if (c.p.goal === "rebuild" && sameSize(c.ins[0].shape, s)) return kerasLayer(c, `layers.Conv2D(${s[0]}, 1)`);
       if (c.p.goal !== "rebuild") return kerasLayer(c, c.ctx.task === "detect" ? `layers.Conv2D(${s[0]}, 1)` : `layers.Dense(${last(s)})`);
       const lines = [`${c.out} = layers.Dense(${product(s)})(${c.xs[0]})`];
       if (s.length > 1) lines.push(`${c.out} = layers.Reshape((${(s.length === 3 ? [s[1], s[2], s[0]] : s).join(", ")}))(${c.out})`);
       return { lines };
     },
   },
+  // The everyday layers come first in the palette.
+  ...VISION_DEFS,
 ];
 
 export const LAYERS = Object.fromEntries(DEFS.map((d) => [d.type, d])) as Record<LayerType, LayerDef>;
@@ -1083,7 +996,7 @@ export const LAYER_TYPES = DEFS.map((d) => d.type);
 
 /** Layers a user can add. Input and Output always exist exactly once. */
 export const PALETTE: Array<{ category: Category; types: LayerType[] }> = (
-  ["conv", "pool", "dense", "activation", "regularize", "sequence", "combine"] as Category[]
+  ["conv", "pool", "dense", "activation", "regularize", "sequence", "llm", "combine"] as Category[]
 ).map((category) => ({
   category,
   types: DEFS.filter((d) => d.category === category).map((d) => d.type),

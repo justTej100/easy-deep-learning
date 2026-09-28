@@ -1,6 +1,7 @@
 import { NEGATIVE, POSITIVE, REVIEW_STEPS, VOCAB, WAVE_STEPS, netContext, resolveData, type Dataset } from "./datasets";
 import { analyze, sourcesOf, type Analysis } from "./graph";
 import { LAYERS, fmt } from "./layers";
+import { VISION_KERAS, VISION_TORCH } from "./visionCode";
 import { detectData, detectTools, textData, writeTool } from "./tasks";
 import type { Project } from "./types";
 
@@ -284,6 +285,7 @@ const torchEvaluate = (rebuild: boolean) => `def evaluate(model, loader, device)
 `;
 
 const TORCH_HELPERS: Record<string, string> = {
+  ...VISION_TORCH,
   conv_block: `
 def conv_block(inputs, outputs, kernel=1, stride=1):
     """Convolution, batch norm and SiLU."""
@@ -437,6 +439,7 @@ def evaluate(model, loader, device):
 }
 
 const KERAS_HELPERS: Record<string, string> = {
+  ...VISION_KERAS,
   positions: `
 def positions(length, width):
     """Sine and cosine waves that mark each step's place."""
@@ -521,7 +524,9 @@ function kerasSections(p: Project, a: Analysis, d: Dataset): CodeSection[] {
         loss=keras.losses.SparseCategoricalCrossentropy(from_logits=True),
         metrics=["accuracy"],
     )`;
-  const needsNumpy = helpers.includes("positions") || numpyData(p, d, "keras") !== null;
+  const uses = (pattern: RegExp) => [...body.map((l) => l.text), ...helpers.map((h) => KERAS_HELPERS[h])].some((code) => pattern.test(code));
+  const needsOps = uses(/\bops\./);
+  const needsNumpy = uses(/\bnp\./) || numpyData(p, d, "keras") !== null;
 
   return [
     {
@@ -533,7 +538,7 @@ function kerasSections(p: Project, a: Analysis, d: Dataset): CodeSection[] {
         ...(needsNumpy ? [{ text: "import numpy as np" }] : []),
         ...(d.id === "csv" ? [{ text: "import pandas as pd" }] : []),
         { text: "import keras" },
-        { text: `from keras import layers${job === "detect" || job === "write" ? ", ops" : ""}` },
+        { text: `from keras import layers${job === "detect" || needsOps ? ", ops" : ""}` },
         ...(d.id === "boxes" ? [{ text: "from PIL import Image" }] : []),
         { text: "" },
         ...settings(p, d, grid),
