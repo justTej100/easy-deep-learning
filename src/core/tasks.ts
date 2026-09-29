@@ -247,7 +247,7 @@ export function writeTool(framework: Framework): string {
       ? `with torch.no_grad():
             scores = model(torch.tensor([padded], device=next(model.parameters()).device))[0, len(window) - 1]
         scores = scores.cpu().double().numpy() / temperature`
-      : `scores = ops.convert_to_numpy(model(np.array([padded]), training=False))[0, len(window) - 1]
+      : `scores = model.predict_on_batch(np.array([padded]))[0, len(window) - 1]
         scores = scores.astype("float64") / temperature`;
   return `
 def write(model, start="The ", length=400, temperature=0.8):

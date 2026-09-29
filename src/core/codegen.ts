@@ -1,6 +1,7 @@
 import { NEGATIVE, POSITIVE, REVIEW_STEPS, VOCAB, WAVE_STEPS, netContext, resolveData, type Dataset } from "./datasets";
 import { analyze, sourcesOf, type Analysis } from "./graph";
 import { LAYERS, fmt } from "./layers";
+import { LLM_KERAS, LLM_TORCH } from "./llmCode";
 import { MIXING_KERAS, MIXING_TORCH } from "./mixingCode";
 import { VISION_KERAS, VISION_TORCH } from "./visionCode";
 import { detectData, detectTools, textData, writeTool } from "./tasks";
@@ -288,6 +289,7 @@ const torchEvaluate = (rebuild: boolean) => `def evaluate(model, loader, device)
 const TORCH_HELPERS: Record<string, string> = {
   ...VISION_TORCH,
   ...MIXING_TORCH,
+  ...LLM_TORCH,
   conv_block: `
 def conv_block(inputs, outputs, kernel=1, stride=1):
     """Convolution, batch norm and SiLU."""
@@ -443,6 +445,7 @@ def evaluate(model, loader, device):
 const KERAS_HELPERS: Record<string, string> = {
   ...VISION_KERAS,
   ...MIXING_KERAS,
+  ...LLM_KERAS,
   positions: `
 def positions(length, width):
     """Sine and cosine waves that mark each step's place."""
