@@ -15,6 +15,71 @@ const word = (names: string, type: LayerType, numbers: string[] = [], preset?: P
   for (const name of names.split(" ")) WORDS[name] = { type, numbers, preset };
 };
 word("conv conv2d convolution", "Conv2d", ["filters", "kernel"]);
+word("residual resblock res", "ResidualBlock", ["filters", "stride"]);
+word("bottleneck", "ResidualBlock", ["filters", "stride"], { style: "bottleneck" });
+word("resnext", "ResidualBlock", ["filters", "stride", "groups"], { style: "bottleneck", narrow: 2, groups: 8 });
+word("widebottleneck", "ResidualBlock", ["filters", "stride"], { style: "bottleneck", narrow: 2 });
+word("preact wideresidual", "ResidualBlock", ["filters", "stride"], { style: "preact" });
+word("regnet", "ResidualBlock", ["filters", "stride", "groups"], { style: "regnet", squeeze: true });
+word("cbamresidual", "ResidualBlock", ["filters", "stride"], { cbam: true });
+word("cbam", "CBAM", ["ratio"]);
+word("ghost", "GhostUnit", ["filters", "inner", "kernel", "stride"]);
+word("seghost", "GhostUnit", ["filters", "inner", "kernel", "stride"], { squeeze: true });
+word("repvgg", "RepVGGBlock", ["filters", "stride"]);
+word("focal", "FocalBlock", ["levels"]);
+word("nafblock naf", "NAFBlock");
+word("star starblock", "StarBlock", ["ratio"]);
+word("pixelshuffle", "PixelShuffle", ["scale"]);
+word("tcn temporal", "TemporalBlock", ["filters", "dilation", "kernel"]);
+word("s4d statespace", "StateSpace", ["waves"]);
+word("hyena", "Hyena");
+word("shortconv lfm", "ShortConv", ["kernel"]);
+word("mamba2", "Mamba2", ["heads", "state"]);
+word("timemix rwkv", "RWKVTime", ["heads"]);
+word("channelmix", "RWKVChannel", ["inner"]);
+word("c2psa cspattention", "AttentionCSP", ["depth"]);
+word("highway", "Highway");
+word("kan", "KAN", ["units", "grid"]);
+word("fourier fnet", "FourierMix");
+word("gmlp", "GatedMLP", ["inner"]);
+word("causalgmlp", "GatedMLP", ["inner"], { causal: true });
+word("wavenet", "WaveNetBlock", ["dilation", "kernel"]);
+word("fire", "FireModule", ["squeeze", "one", "three"]);
+word("xception", "XceptionBlock", ["filters", "layers", "stride"]);
+word("shuffle", "ShuffleUnit", ["filters", "stride"]);
+word("convmixer", "ConvMixerBlock", ["kernel"]);
+word("poolformer", "PoolFormerBlock", ["ratio"]);
+word("seresidual", "ResidualBlock", ["filters", "stride"], { squeeze: true });
+word("inverted invertedresidual", "InvertedResidual", ["filters", "expand", "kernel", "stride"]);
+word("mbconv", "InvertedResidual", ["filters", "expand", "kernel", "stride"], { act: "silu", squeeze: true });
+word("fusedmbconv", "InvertedResidual", ["filters", "expand", "kernel", "stride"], { act: "silu", fused: true });
+word("squeeze se squeezeexcite", "SqueezeExcite", ["ratio"]);
+word("inception", "Inception", ["one", "reduce3", "three", "reduce5", "five", "pool"]);
+word("denseblock", "DenseBlock", ["layers", "growth"]);
+word("convnext convnextv2", "ConvNeXtBlock", ["kernel"]);
+word("convnextv1", "ConvNeXtBlock", ["kernel"], { version: "1" });
+word("merge patchmerge", "PatchMerge", ["filters"]);
+word("swin", "SwinBlock", ["heads", "window"]);
+word("shiftedswin", "SwinBlock", ["heads", "window"], { shift: true });
+word("gridswin", "SwinBlock", ["heads", "window"], { grid: true });
+word("upconv convtranspose deconv", "UpConv", ["filters", "scale"]);
+word("lrn localnorm", "LocalNorm");
+word("noise", "Noise", ["amount"]);
+word("mixer", "MixerBlock", ["tokens", "channels"]);
+word("rotary rope gqa", "GroupedAttention", ["heads", "groups"]);
+word("gatedrotary", "GroupedAttention", ["heads", "groups"], { gate: true });
+word("localrotary", "GroupedAttention", ["heads", "groups", "window"]);
+word("gemmaattention", "GroupedAttention", ["heads", "groups", "window"], { level: true, after: true });
+word("olmoattention", "GroupedAttention", ["heads", "groups"], { level: true, after: true, before: false });
+word("qwenattention", "GroupedAttention", ["heads", "groups"], { level: true });
+word("sharedattention", "GroupedAttention", ["heads", "groups"], { rotary: false });
+word("bitrotary", "GroupedAttention", ["heads", "groups"], { ternary: true });
+word("retention retnet", "Retention", ["heads"]);
+word("diffattention", "DiffAttention", ["heads", "depth"]);
+word("griffin rglru hawk", "GriffinBlock", ["blocks"]);
+word("xlstm mlstm", "MatrixLSTM", ["heads"]);
+word("mamba", "Mamba", ["expand", "state"]);
+word("bimamba visionmamba", "Mamba", ["expand", "state"], { both: true });
 word("convblock cbs", "ConvBlock", ["filters", "kernel", "stride"]);
 word("depthwise sepconv separable", "DepthwiseConv", ["filters", "kernel", "stride"]);
 word("csp c2f c3 c3k2", "CSPBlock", ["filters", "depth"]);
@@ -25,6 +90,7 @@ word("conv1d", "Conv1d", ["filters", "kernel"]);
 word("pool maxpool maxpool2d", "MaxPool2d", ["size"]);
 word("avgpool avgpool2d averagepool", "AvgPool2d", ["size"]);
 word("globalavg globalpool globalavgpool gap average", "GlobalAvgPool");
+word("globalmax globalmaxpool", "GlobalMaxPool");
 word("flatten", "Flatten");
 word("reshape", "Reshape", ["channels", "height", "width"]);
 word("dense linear fc", "Linear", ["units"]);
@@ -37,10 +103,30 @@ word("bigru", "GRU", ["hidden", "layers"], { bidirectional: true });
 word("attention selfattention", "MultiheadAttention", ["heads"]);
 word("transformer encoder bert", "TransformerEncoder", ["layers", "heads", "ff"]);
 word("gpt decoder causal", "TransformerDecoder", ["layers", "heads", "ff"]);
+word("learnedposition learnedpos", "LearnedPosition");
+word("rmsnorm rms", "RMSNorm");
+word("causalattention gpt2attention", "CausalAttention", ["heads"]);
+word("linearattention", "LinearAttention", ["heads"]);
+word("deltanet", "DeltaNet", ["heads"]);
+word("gateddeltanet gateddelta", "GatedDeltaNet", ["heads"]);
+word("kda kimidelta", "KimiDelta", ["heads"]);
+word("mla", "LatentAttention", ["heads", "latent"], { gate: false });
+word("gatedmla latentattention", "LatentAttention", ["heads", "latent"]);
+word("feedforward ffn mlp", "FeedForward", ["inner"]);
+word("swiglu", "FeedForward", ["inner"], { style: "swiglu" });
+word("geglu", "FeedForward", ["inner"], { style: "geglu" });
+word("gemmaffn", "FeedForward", ["inner"], { style: "geglu", after: true });
+word("olmoffn", "FeedForward", ["inner"], { style: "swiglu", after: true, before: false });
+word("bitswiglu", "FeedForward", ["inner"], { style: "swiglu", ternary: true });
+word("situglu", "FeedForward", ["inner"], { style: "situ" });
+word("moe experts", "MixtureOfExperts", ["experts", "active", "inner"], { style: "swiglu", latent: 0 });
+word("mixtral", "MixtureOfExperts", ["experts", "active", "inner"], { style: "swiglu", latent: 0, shared: false });
+word("latentmoe situmoe", "MixtureOfExperts", ["experts", "active", "latent", "inner"]);
 word("relu", "ReLU");
 word("leakyrelu leaky", "LeakyReLU", ["slope"]);
 word("gelu", "GELU");
 word("silu swish", "SiLU");
+word("situ", "SiTU");
 word("sigmoid", "Sigmoid");
 word("tanh", "Tanh");
 word("softmax", "Softmax");
@@ -49,7 +135,7 @@ word("batchnorm bn norm batchnorm1d batchnorm2d", "BatchNorm");
 word("layernorm ln", "LayerNorm");
 word("loop", "LoopBlock", ["repeats"]);
 
-export const RECIPE_WORDS = ["conv", "pool", "dense", "relu", "dropout", "batchnorm", "globalavg", "flatten", "lstm", "gru", "attention", "transformer", "gpt", "patches", "convblock", "csp", "sppf", "upsample", "depthwise", "loop"];
+export const RECIPE_WORDS = ["conv", "pool", "dense", "relu", "dropout", "batchnorm", "globalavg", "globalmax", "flatten", "lstm", "gru", "attention", "transformer", "gpt", "patches", "convblock", "csp", "sppf", "upsample", "depthwise", "residual", "inverted", "mbconv", "inception", "denseblock", "convnext", "swin", "upconv", "mixer", "resnext", "fire", "xception", "shuffle", "convmixer", "poolformer", "regnet", "cbam", "ghost", "repvgg", "focal", "naf", "star", "pixelshuffle", "highway", "kan", "gmlp", "fourier", "wavenet", "tcn", "s4d", "hyena", "shortconv", "rotary", "mamba", "mamba2", "rwkv", "channelmix", "retention", "griffin", "xlstm", "diffattention", "causalattention", "linearattention", "deltanet", "gateddelta", "kda", "mla", "ffn", "swiglu", "moe", "loop"];
 
 export type Recipe = { layers: Array<{ type: LayerType; params: Params }>; unknown: string[]; goal: "classify" | "rebuild" };
 
@@ -69,10 +155,10 @@ export function parseRecipe(text: string): Recipe {
     current = null;
   };
 
-  const cleaned = text.toLowerCase().replace(/global (average|avg|max)( ?pool(ing)?)?/g, "globalavg").replace(/(batch|layer) norm/g, "$1norm").replace(/max pool/g, "maxpool").replace(/(average|avg) pool/g, "avgpool").replace(/leaky relu/g, "leakyrelu");
+  const cleaned = text.toLowerCase().replace(/global (average|avg)( ?pool(ing)?)?/g, "globalavg").replace(/global max( ?pool(ing)?)?/g, "globalmax").replace(/(batch|layer) norm/g, "$1norm").replace(/max pool/g, "maxpool").replace(/(average|avg) pool/g, "avgpool").replace(/leaky relu/g, "leakyrelu");
   for (const token of cleaned.split(/[\s,>→|()=]+/).filter(Boolean)) {
     const square = token.match(/^(\d+)[x×](\d+)$/);
-    const keyed = token.match(/^(kernel|k|stride|s|padding|pad|p|heads|h)(\d+(?:\.\d+)?)$/);
+    const keyed = token.match(/^(kernel|k|stride|s|padding|pad|p|heads|h|groups|g)(\d+(?:\.\d+)?)$/);
     if (WORDS[token]) {
       close();
       current = { word: WORDS[token], used: 0, params: {} };
@@ -84,7 +170,7 @@ export function parseRecipe(text: string): Recipe {
     } else if (current && square) {
       current.params[current.word.type.endsWith("Pool2d") ? "size" : "kernel"] = Number(square[1]);
     } else if (current && keyed) {
-      const key = { k: "kernel", kernel: "kernel", s: "stride", stride: "stride", p: "padding", pad: "padding", padding: "padding", h: "heads", heads: "heads" }[keyed[1]]!;
+      const key = { k: "kernel", kernel: "kernel", s: "stride", stride: "stride", p: "padding", pad: "padding", padding: "padding", h: "heads", heads: "heads", g: "groups", groups: "groups" }[keyed[1]]!;
       current.params[key] = Number(keyed[2]);
     } else if (current && /^\d*\.?\d+%?$/.test(token)) {
       const key = current.word.numbers[current.used++];
@@ -130,7 +216,7 @@ export function starterFor(p: Project): Project {
   return buildChain(parseRecipe(text).layers, { name: p.name, data: p.data, training: p.training });
 }
 
-/** Write a straight-line network back as a recipe. null when it branches. */
+/** Write a straight-line network back as a recipe. null when it branches or has settings no word covers. */
 export function toRecipe(p: Project): string | null {
   const a = analyze(p);
   const byId = new Map(p.nodes.map((n) => [n.id, n]));
@@ -139,17 +225,24 @@ export function toRecipe(p: Project): string | null {
   const name = (n: NetNode) => {
     if (n.type === "LSTM" && n.params.bidirectional) return "bilstm";
     if (n.type === "GRU" && n.params.bidirectional) return "bigru";
-    return Object.keys(WORDS).find((w) => WORDS[w].type === n.type)!;
+    // Several words can share a layer; pick the one whose presets match.
+    const names = Object.keys(WORDS).filter((w) => WORDS[w].type === n.type);
+    // These settings are written out below, not by the word itself.
+    const spelled = n.type === "Conv2d" || n.type === "Conv1d" || n.type.endsWith("Pool2d") ? ["stride", "padding", "groups"] : ["bidirectional"];
+    const fits = (w: string) => Object.entries({ ...LAYERS[n.type].defaults, ...WORDS[w].preset }).every(([k, v]) => WORDS[w].numbers.includes(k) || spelled.includes(k) || n.params[k] === v);
+    return names.find(fits);
   };
-  return used
-    .filter((n) => n.type !== "Input" && n.type !== "Output")
-    .map((n) => {
-      const w = name(n);
-      if (n.type === "Conv2d" || n.type === "Conv1d") {
-        const pad = n.params.padding === Math.floor(Number(n.params.kernel) / 2) ? "" : ` pad${n.params.padding}`;
-        return `${w} ${n.params.filters} ${n.params.kernel}x${n.params.kernel}${n.params.stride === 1 ? "" : ` s${n.params.stride}`}${pad}`;
-      }
-      return [w, ...WORDS[w].numbers.map((k) => n.params[k])].join(" ");
-    })
-    .join(" > ");
+  const layers = used.filter((n) => n.type !== "Input" && n.type !== "Output");
+  if (layers.some((n) => !name(n))) return null;
+  const words = layers.map((n) => {
+    const w = name(n)!;
+    if (n.type.endsWith("Pool2d")) return `${w} ${n.params.size}${n.params.stride === n.params.size ? "" : ` s${n.params.stride}`}`;
+    if (n.type === "Conv2d" || n.type === "Conv1d") {
+      const pad = n.params.padding === Math.floor(Number(n.params.kernel) / 2) ? "" : ` pad${n.params.padding}`;
+      return `${w} ${n.params.filters} ${n.params.kernel}x${n.params.kernel}${n.params.stride === 1 ? "" : ` s${n.params.stride}`}${pad}${(n.params.groups ?? 1) === 1 ? "" : ` g${n.params.groups}`}`;
+    }
+    return [w, ...WORDS[w].numbers.map((k) => n.params[k])].join(" ");
+  });
+  const goal = p.nodes.find((n) => n.type === "Output")?.params.goal;
+  return [...words, ...(goal === "rebuild" ? ["rebuild"] : [])].join(" > ");
 }

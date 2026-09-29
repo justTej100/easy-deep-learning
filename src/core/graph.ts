@@ -273,6 +273,14 @@ const TIGHT_GAP = 40;
 /** `anchor` is how far down the wires attach, so every layer lines up. */
 export const nodeSize = (type: LayerType) => (LAYERS[type].slim ? { w: 76, h: 88, anchor: 28 } : { w: 132, h: 176, anchor: 64 });
 
+/** Can a wire run straight from one layer to the other, or is something in the way? */
+export function straight(nodes: NetNode[], source: NetNode, target: NetNode): boolean {
+  const line = (n: NetNode) => n.y + nodeSize(n.type).anchor;
+  const y = line(source);
+  if (Math.abs(y - line(target)) > 4) return false;
+  return !nodes.some((n) => n.x > source.x && n.x < target.x && Math.abs(line(n) - y) < nodeSize(n.type).anchor + 30);
+}
+
 const PITCH = 214;
 const BELOW = 112;
 /** Room for a layer plus a skip connection arching over it. */
@@ -320,12 +328,30 @@ export function layout(p: Project): Project {
     else blocks[blocks.length - 1].push(c);
   }
   const rowWidth = Math.max(880, Math.sqrt(widthOf(columns) * 400));
-  const rows: Array<typeof columns> = [[]];
-  for (const b of blocks) {
-    const row = rows[rows.length - 1];
-    if (row.length && widthOf(row) + widthOf(b) - b[b.length - 1].gap > rowWidth) rows.push([...b]);
-    else row.push(...b);
-  }
+  // A shortcut across many layers would force one endless row, so let it continue on the next one.
+  const pieces = blocks.flatMap((b) => {
+    if (widthOf(b) <= rowWidth * 1.2) return [b];
+    const parts: Array<typeof columns> = [[b[0]]];
+    for (let i = 1; i < b.length; i++) {
+      if (b[i].ids.length === 1 && b[i - 1].ids.length === 1) parts.push([b[i]]);
+      else parts[parts.length - 1].push(b[i]);
+    }
+    return parts;
+  });
+  const fill = (limit: number) => {
+    const rows: Array<typeof columns> = [[]];
+    for (const b of pieces) {
+      const row = rows[rows.length - 1];
+      if (row.length && widthOf(row) + widthOf(b) - b[b.length - 1].gap > limit) rows.push([...b]);
+      else row.push(...b);
+    }
+    return rows;
+  };
+  // A wide piece may bring one neighbor along. Then use the narrowest rows that need no extra one, so none ends up nearly empty.
+  let widest = Math.max(rowWidth, ...pieces.map((b) => widthOf(b) + 220));
+  const count = fill(widest).length;
+  while (count > 1 && widest > 400 && fill(widest - 20).length === count) widest -= 20;
+  const rows = fill(widest);
 
   const pos = new Map<string, { x: number; y: number }>();
   let edge = 0;
