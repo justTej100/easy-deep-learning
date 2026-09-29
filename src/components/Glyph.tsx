@@ -158,6 +158,7 @@ const CURVES: Partial<Record<LayerType, string>> = {
   LeakyReLU: "M24 35 L38 31 L50 18",
   GELU: "M24 31 C32 31 34 36 39 31 L50 17",
   SiLU: "M24 30 C31 31 34 37 40 31 L50 17",
+  SiTU: "M24 30 C30 31 34 36 39 28 C43 20 46 18 52 18",
   Sigmoid: "M24 37 C36 37 40 19 52 19",
   Tanh: "M24 38 C37 38 39 18 52 18",
 };
@@ -177,7 +178,7 @@ function Slim({ type, params }: GlyphProps) {
   } else if (type === "Dropout") {
     const off = Number(params.p) > 0.45 ? [0, 2, 4, 5, 7] : [1, 5, 6];
     mark = range(9).map((i) => <circle key={i} className={off.includes(i) ? "g-hollow" : "g-solid"} cx={29 + (i % 3) * 9} cy={19 + Math.floor(i / 3) * 9} r={2.7} />);
-  } else if (type === "BatchNorm" || type === "LayerNorm") {
+  } else if (type === "BatchNorm" || type === "LayerNorm" || type === "RMSNorm") {
     mark = (
       <>
         <path className="g-axis" d="M23 37 H53" />
@@ -198,6 +199,20 @@ function Slim({ type, params }: GlyphProps) {
     );
   } else if (type === "PositionalEncoding") {
     mark = <path className="g-line g-thick" d="M24 28 C27 16 30 16 33 28 S39 40 42 28 S48 16 52 28" />;
+  } else if (type === "LocalNorm") {
+    mark = [7, 11, 20, 11, 7].map((h, i) => <rect key={i} className={i === 2 ? "g-solid" : "g-hollow"} x={25 + i * 5.4} y={28 - h / 2} width={3.8} height={h} rx={1} />);
+  } else if (type === "Noise") {
+    mark = range(25).filter((i) => (i * 7 + 3) % 5 !== 1).map((i) => <circle key={i} className="g-solid" cx={27 + (i % 5) * 5.5 + ((i * 13) % 3) - 1} cy={17 + Math.floor(i / 5) * 5.5 + ((i * 5) % 3) - 1} r={0.7 + ((i * 11) % 4) * 0.4} />);
+  } else if (type === "LearnedPosition") {
+    mark = [12, 6, 16, 9, 14].map((h, i) => <rect key={i} className="g-solid" x={25 + i * 5.4} y={36 - h} width={3.8} height={h} rx={1} />);
+  } else if (type === "AttentionResidual") {
+    // Earlier results, each used by a different amount.
+    mark = [22, 10, 16].map((w, i) => (
+      <g key={i}>
+        <rect className="g-hollow" x={26} y={17 + i * 8.5} width={24} height={5} rx={1.5} />
+        <rect className="g-solid" x={26} y={17 + i * 8.5} width={w} height={5} rx={1.5} />
+      </g>
+    ));
   } else if (type === "Add") {
     mark = <path className="g-line g-thick" d="M38 18 V38 M28 28 H48" />;
   } else if (type === "Concat") {
@@ -216,6 +231,78 @@ function Slim({ type, params }: GlyphProps) {
   );
 }
 
+/** What happens inside a block, drawn on its front sheet. */
+function BlockMark({ type, params, x, y, w, h }: { type: LayerType; params: Params; x: number; y: number; w: number; h: number }) {
+  const at = (u: number, v: number) => `${x + w * u} ${y + h * v}`;
+  const box = (u: number, v: number, bw: number, bh: number, name = "g-window") => <rect key={`${u}-${v}`} className={name} x={x + w * u} y={y + h * v} width={w * bw} height={h * bh} rx={1.5} />;
+  switch (type) {
+    case "ResidualBlock": {
+      const parts = params.style === "bottleneck" ? [[0.22, 0.14], [0.42, 0.26], [0.64, 0.14]] : [[0.24, 0.22], [0.54, 0.22]];
+      return (
+        <g>
+          <path className="g-line" d={`M${at(0.08, 0.66)} H${x + w * 0.92} M${at(0.12, 0.66)} C${at(0.12, 0.12)} ${at(0.88, 0.12)} ${at(0.88, 0.66)}`} />
+          {parts.map(([u, s]) => box(u, 0.66 - s / 2, s, s))}
+        </g>
+      );
+    }
+    case "InvertedResidual":
+      return <path className="g-window" d={`M${at(0.12, 0.42)} L${at(0.34, 0.14)} H${x + w * 0.66} L${at(0.88, 0.42)} V${y + h * 0.58} L${at(0.66, 0.86)} H${x + w * 0.34} L${at(0.12, 0.58)} Z`} />;
+    case "DenseBlock": {
+      const dots = [0.14, 0.38, 0.62, 0.86];
+      return (
+        <g>
+          {dots.flatMap((a, i) => dots.slice(i + 1).map((b, j) => <path key={`${i}${j}`} className="g-line" d={`M${at(a, 0.68)} Q${at((a + b) / 2, 0.68 - (j + 1) * 0.36)} ${at(b, 0.68)}`} />))}
+          {dots.map((a) => <circle key={a} className="g-solid" cx={x + w * a} cy={y + h * 0.68} r={Math.max(1.6, w * 0.045)} />)}
+        </g>
+      );
+    }
+    case "ConvNeXtBlock":
+      return <g>{box(0.12, 0.12, 0.62, 0.62)}{box(0.8, 0.8, 0.09, 0.09, "g-solid")}</g>;
+    case "SqueezeExcite":
+      return <g>{[0.5, 0.2, 0.68, 0.36, 0.1].map((level, i) => <g key={i}><path className="g-line" d={`M${at(0.16 + i * 0.17, 0.15)} V${y + h * 0.85}`} /><circle className="g-solid" cx={x + w * (0.16 + i * 0.17)} cy={y + h * (0.82 - level)} r={Math.max(1.6, w * 0.05)} /></g>)}</g>;
+    case "CBAM":
+      return <g>{[0.6, 0.25, 0.75].map((level, i) => <g key={i}><path className="g-line" d={`M${at(0.12 + i * 0.13, 0.15)} V${y + h * 0.85}`} /><circle className="g-solid" cx={x + w * (0.12 + i * 0.13)} cy={y + h * (0.85 - level * 0.7)} r={Math.max(1.4, w * 0.04)} /></g>)}{[0.4, 0.26, 0.12].map((s) => <circle key={s} className={s < 0.2 ? "g-solid" : "g-line"} cx={x + w * 0.7} cy={y + h * 0.5} r={w * s * 0.55} />)}</g>;
+    case "GhostUnit":
+      return <g>{box(0.12, 0.16, 0.34, 0.68)}{[0, 1, 2].map((i) => <rect key={i} className="g-line" opacity={0.95 - i * 0.28} x={x + w * (0.5 + i * 0.14)} y={y + h * 0.16} width={w * 0.1} height={h * 0.68} rx={1.5} />)}</g>;
+    case "RepVGGBlock":
+      return <g>{box(0.1, 0.36, 0.28, 0.28)}{box(0.46, 0.44, 0.12, 0.12)}<path className="g-line" d={`M${at(0.76, 0.2)} V${y + h * 0.8} M${at(0.24, 0.64)} V${y + h * 0.8} H${x + w * 0.76} M${at(0.52, 0.56)} V${y + h * 0.8} M${at(0.24, 0.36)} V${y + h * 0.2} H${x + w * 0.76} M${at(0.52, 0.44)} V${y + h * 0.2}`} /></g>;
+    case "FocalBlock":
+      return <g>{[0.78, 0.5, 0.24].map((s) => <circle key={s} className={s < 0.3 ? "g-solid" : "g-line"} cx={x + w / 2} cy={y + h / 2} r={(w * s) / 2} />)}</g>;
+    case "NAFBlock":
+      return <g>{box(0.14, 0.2, 0.46, 0.46)}{box(0.4, 0.38, 0.46, 0.46)}</g>;
+    case "StarBlock":
+      return <path className="g-window" d={`M${range(10).map((i) => at(0.5 + Math.round(1000 * Math.sin((i * Math.PI) / 5) * (i % 2 ? 0.17 : 0.4)) / 1000, 0.52 - Math.round(1000 * Math.cos((i * Math.PI) / 5) * (i % 2 ? 0.17 : 0.4)) / 1000)).join(" L")} Z`} />;
+    case "PixelShuffle":
+      return <g>{range(16).map((i) => <rect key={i} className="g-solid" opacity={[1, 0.65, 0.4, 0.2][(i % 2) + 2 * (Math.floor(i / 4) % 2)]} x={x + w * (0.12 + (i % 4) * 0.195)} y={y + h * (0.12 + Math.floor(i / 4) * 0.195)} width={w * 0.165} height={h * 0.165} rx={1} />)}</g>;
+    case "FireModule":
+      return <g>{[0.18, 0.42, 0.66].map((v) => box(0.1, v, 0.1, 0.1))}<path className="g-line" d={`M${at(0.26, 0.47)} L${at(0.48, 0.3)} M${at(0.26, 0.47)} L${at(0.48, 0.72)}`} />{box(0.54, 0.2, 0.16, 0.16)}{box(0.5, 0.5, 0.38, 0.38)}</g>;
+    case "XceptionBlock":
+      return <g>{[0.12, 0.4, 0.68].map((u) => <g key={u}>{box(u, 0.4, 0.2, 0.2)}{box(u + 0.06, 0.7, 0.08, 0.08, "g-solid")}</g>)}<path className="g-line" d={`M${at(0.1, 0.5)} C${at(0.1, 0.06)} ${at(0.9, 0.06)} ${at(0.9, 0.5)}`} /></g>;
+    case "ShuffleUnit":
+      return <g>{[0.2, 0.4, 0.6, 0.8].map((v, i) => <path key={v} className="g-line" d={`M${at(0.12, v)} C${at(0.5, v)} ${at(0.5, [0.2, 0.6, 0.4, 0.8][i])} ${at(0.88, [0.2, 0.6, 0.4, 0.8][i])}`} />)}{box(0.06, 0.12, 0.08, 0.36, "g-solid")}{box(0.06, 0.52, 0.08, 0.36, "g-line")}</g>;
+    case "ConvMixerBlock":
+      return <g>{box(0.12, 0.12, 0.5, 0.5)}{[0.2, 0.4, 0.6, 0.8].map((v) => <circle key={v} className="g-solid" cx={x + w * 0.8} cy={y + h * v} r={Math.max(1.4, w * 0.04)} />)}</g>;
+    case "AttentionCSP":
+      return <g>{[[0.2, 0.25], [0.75, 0.2], [0.82, 0.6], [0.25, 0.78], [0.6, 0.85]].map(([u, v]) => <g key={u}><path className="g-line" d={`M${at(0.5, 0.5)} L${at(u, v)}`} />{box(u - 0.06, v - 0.06, 0.12, 0.12)}</g>)}{box(0.42, 0.42, 0.16, 0.16, "g-solid")}</g>;
+    case "PoolFormerBlock":
+      return <g>{range(9).map((i) => box(0.2 + (i % 3) * 0.2, 0.2 + Math.floor(i / 3) * 0.2, 0.17, 0.17, i === 4 ? "g-solid" : "g-line"))}</g>;
+    case "Inception":
+      return <g>{box(0.12, 0.14, 0.12, 0.12)}{box(0.36, 0.1, 0.24, 0.24)}{box(0.12, 0.44, 0.42, 0.42)}{box(0.66, 0.5, 0.22, 0.22, "g-line")}</g>;
+    case "SwinBlock": {
+      if (params.grid) return <g>{range(16).map((i) => box(0.08 + (i % 4) * 0.23, 0.08 + Math.floor(i / 4) * 0.23, 0.15, 0.15, i % 2 === 0 && Math.floor(i / 4) % 2 === 0 ? "g-solid" : "g-line"))}</g>;
+      const lines = params.shift ? [0.17, 0.5, 0.83] : [0.34, 0.67];
+      return (
+        <g>
+          <path className="g-line" d={lines.map((u) => `M${at(u, 0)} V${y + h} M${at(0, u)} H${x + w}`).join(" ")} />
+          {box(lines[0], lines[0], 0.33, 0.33)}
+        </g>
+      );
+    }
+    default: // PatchMerge
+      return <g>{[[0.12, 0.12], [0.5, 0.12], [0.12, 0.5], [0.5, 0.5]].map(([u, v]) => box(u + 0.04, v + 0.04, 0.3, 0.3))}<path className="g-line" d={`M${at(0.14, 0.14)} L${at(0.5, 0.5)} L${at(0.86, 0.14)} M${at(0.14, 0.86)} L${at(0.5, 0.5)} L${at(0.86, 0.86)}`} /></g>;
+  }
+}
+
 /** A picture split into cells, with the boxes a detector would draw. */
 function Boxes({ shape }: { shape: number[] }) {
   const cells = Math.min(8, Math.max(2, shape[1]));
@@ -229,6 +316,31 @@ function Boxes({ shape }: { shape: number[] }) {
       ))}
       <rect className="g-window" x={x + 9} y={y + 13} width={34} height={28} rx={2} />
       <rect className="g-window" x={x + 47} y={y + 45} width={26} height={30} rx={2} />
+    </g>
+  );
+}
+
+/** The fixed-size memory as a square board; how it fades is what sets the four rules apart. */
+function Board({ type }: { type: LayerType }) {
+  const cells = 6;
+  const size = 11;
+  const x = CX - (cells * size) / 2;
+  const y = CY - (cells * size) / 2;
+  const strength = (row: number, col: number) => {
+    const fact = ((row * 7 + col * 5) % 9) / 9;
+    if (type === "LinearAttention") return 0.55 + 0.4 * fact; // everything piles up
+    if (type === "DeltaNet") return row === 2 ? 1 : 0.15 + 0.5 * fact; // one line is rewritten
+    if (type === "GatedDeltaNet") return row === 2 ? 1 : 0.12 + 0.22 * fact; // the rest fades together
+    return row === 2 ? 1 : (0.15 + 0.6 * fact) * [1, 0.25, 0.8, 0.1, 0.55, 0.3][col]; // each column fades on its own
+  };
+  return (
+    <g>
+      <rect className="g-sheet" x={x - 4} y={y - 4} width={cells * size + 8} height={cells * size + 8} rx={4} />
+      {range(cells * cells).map((i) => {
+        const [row, col] = [Math.floor(i / cells), i % cells];
+        return <rect key={i} className="g-solid" x={x + col * size + 1} y={y + row * size + 1} width={size - 2} height={size - 2} rx={1.5} opacity={strength(row, col)} />;
+      })}
+      {type !== "LinearAttention" && <path className="g-line g-thick" d={`M${x - 24} ${y + 2.5 * size} H${x - 9} m-5 -4 l5 4 l-5 4`} />}
     </g>
   );
 }
@@ -282,6 +394,206 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
           )}
         </Sheets>
       );
+    case "ResidualBlock":
+    case "InvertedResidual":
+    case "DenseBlock":
+    case "ConvNeXtBlock":
+    case "SqueezeExcite":
+    case "CBAM":
+    case "GhostUnit":
+    case "RepVGGBlock":
+    case "FocalBlock":
+    case "NAFBlock":
+    case "StarBlock":
+    case "PixelShuffle":
+    case "Inception":
+    case "FireModule":
+    case "XceptionBlock":
+    case "ShuffleUnit":
+    case "ConvMixerBlock":
+    case "PoolFormerBlock":
+    case "AttentionCSP":
+    case "SwinBlock":
+    case "PatchMerge":
+      return <Sheets shape={out.shape}>{(box) => <BlockMark type={type} params={params} {...box} />}</Sheets>;
+    case "Highway":
+      // Straight through on the outside, one gated exit.
+      return (
+        <g>
+          {[-30, 30].map((d) => <path key={d} className="g-line" d={`M${CX - 46} ${CY + d} H${CX + 46} m-5 -4 l5 4 l-5 4`} />)}
+          <path className="g-line g-thick" d={`M${CX - 40} ${CY + 26} C${CX - 22} ${CY + 26} ${CX - 28} ${CY} ${CX - 14} ${CY} M${CX + 14} ${CY} C${CX + 28} ${CY} ${CX + 22} ${CY - 26} ${CX + 40} ${CY - 26}`} />
+          <rect className="g-solid" x={CX - 13} y={CY - 11} width={26} height={22} rx={5} />
+        </g>
+      );
+    case "KAN": {
+      // A small curve on every connection.
+      const [left, right] = [[-26, 26], [-34, 0, 34]];
+      return (
+        <g>
+          {left.flatMap((a, i) =>
+            right.map((b, j) => {
+              const [mx, my] = [CX - 2 + (i ? 12 : -12), CY + (a + b) / 2 + (b - a) * (i ? 0.12 : -0.12)];
+              return (
+                <g key={`${i}-${j}`}>
+                  <path className="g-wire" fill="none" d={`M${CX - 44} ${CY + a} L${CX + 40} ${CY + b}`} />
+                  <path className="g-line g-thick" d={`M${mx - 7} ${my + 3} q${3 + j} ${i ? -13 : 9} 7 ${-3 + j} t7 ${j - 3}`} />
+                </g>
+              );
+            }),
+          )}
+          {left.map((a) => <circle key={a} className="g-dot" cx={CX - 46} cy={CY + a} r={4} />)}
+          {right.map((b) => <circle key={b} className="g-neuron" cx={CX + 44} cy={CY + b} r={5.5} />)}
+        </g>
+      );
+    }
+    case "FourierMix":
+      // One wave taken apart into three.
+      return (
+        <g>
+          {[[-30, 1, 13], [-4, 2, 10], [20, 4, 7]].map(([y, waves, tall]) => (
+            <path key={y} className="g-line g-thick" d={`M${CX - 44} ${CY + y} ${range(waves * 2).map((i) => `q${22 / waves} ${(i % 2 ? 1 : -1) * tall * 1.7} ${44 / waves} 0`).join(" ")}`} />
+          ))}
+          <path className="g-axis" d={`M${CX - 46} ${CY + 38} H${CX + 46}`} />
+        </g>
+      );
+    case "GatedMLP":
+      return (
+        <g>
+          <g transform="translate(0 -20) scale(1 .72) translate(0 18)"><Grid shape={[out.shape[0], 4]} /></g>
+          <path className="g-line g-thick" d={`M${CX} ${CY + 14} V${CY + 2} m-4 5 l4 -5 l4 5`} />
+          {range(6).map((i) => <rect key={i} className="g-solid" x={CX - 41 + i * 14} y={CY + 40 - [16, 7, 20, 11, 5, 14][i]} width={11} height={[16, 7, 20, 11, 5, 14][i]} rx={1.5} />)}
+        </g>
+      );
+    case "TemporalBlock":
+    case "ShortConv":
+    case "WaveNetBlock": {
+      if (type === "ShortConv") {
+        return (
+          <g>
+            {range(8).map((i) => <rect key={i} className={i > 4 ? "g-solid" : "g-hollow"} x={CX - 46 + i * 12} y={CY - 4} width={9} height={32} rx={1.5} />)}
+            <path className="g-line g-thick" d={`M${CX + 13} ${CY - 10} v-8 h34 v8 M${CX + 30} ${CY - 18} v-10 m-4 4 l4 -4 l4 4`} />
+          </g>
+        );
+      }
+      const gap = Math.min(4, Number(params.dilation));
+      const at = (i: number) => CX - 44 + i * 11;
+      return (
+        <g>
+          {range(9).map((i) => <circle key={i} className={i === 8 || i === 8 - gap ? "g-solid" : "g-hollow"} cx={at(i)} cy={CY + 24} r={4} />)}
+          {range(9).map((i) => <circle key={i} className={i === 8 ? "g-solid" : "g-hollow"} cx={at(i)} cy={CY - 24} r={4} />)}
+          {range(9 - gap).map((i) => <path key={i} className={i === 8 - gap ? "g-line g-thick" : "g-wire"} fill="none" d={`M${at(i)} ${CY + 19} L${at(i + gap)} ${CY - 19} M${at(i + gap)} ${CY + 19} V${CY - 19}`} />)}
+        </g>
+      );
+    }
+    case "StateSpace":
+      // Waves that fade as they run on.
+      return (
+        <g>
+          {[[-26, 1.5, 13], [2, 3, 11], [28, 5, 9]].map(([y, waves, tall]) => (
+            <path key={y} className="g-line g-thick" d={`M${range(45).map((i) => `${CX - 44 + i * 2} ${(CY + y - Math.cos((i / 44) * waves * 2 * Math.PI) * tall * Math.exp(-i / 18)).toFixed(1)}`).join(" L")}`} />
+          ))}
+        </g>
+      );
+    case "Hyena":
+      // One filter as long as everything it reads.
+      return (
+        <g>
+          {range(9).map((i) => <rect key={i} className="g-hollow" x={CX - 48 + i * 11} y={CY + 10} width={8} height={26} rx={1.5} />)}
+          <path className="g-window" d={`M${CX + 48} ${CY + 2} V${CY - 36} ${range(24).map((i) => `L${CX + 44 - i * 4} ${(CY - 2 - (16 + 12 * Math.cos(i * 0.9)) * Math.exp(-i / 12)).toFixed(1)}`).join(" ")} V${CY + 2} Z`} />
+        </g>
+      );
+    case "RWKVTime":
+    case "RWKVChannel":
+      // The present step, blended with the one before.
+      return (
+        <g>
+          {range(5).map((i) => (
+            <g key={i}>
+              <rect className="g-sheet" x={CX - 48 + i * 20} y={CY - 32} width={14} height={type === "RWKVTime" ? 34 : 60} rx={2} />
+              <rect className="g-solid" opacity={0.4 + i * 0.12} x={CX - 48 + i * 20} y={CY - 32} width={14} height={type === "RWKVTime" ? 17 : 30} rx={2} />
+              {i < 4 && <path className="g-line" d={`M${CX - 34 + i * 20} ${CY - 10} l6 -8`} />}
+            </g>
+          ))}
+          {type === "RWKVTime" && <path className="g-line g-thick" d={`M${CX - 46} ${CY + 24} H${CX + 46} m-6 -5 l6 5 l-6 5`} />}
+        </g>
+      );
+    case "Retention":
+      // How much each earlier step still counts.
+      return (
+        <g>
+          {range(8).map((i) => {
+            const tall = 8 + 52 * 0.72 ** (7 - i);
+            return <rect key={i} className="g-solid" x={CX - 46 + i * 12} y={CY + 32 - tall} width={9} height={tall} rx={1.5} opacity={0.35 + 0.08 * i} />;
+          })}
+          <path className="g-axis" d={`M${CX - 48} ${CY + 36} H${CX + 50}`} />
+          <path className="g-line" d={`M${CX - 44} ${CY + 14} C${CX} ${CY + 10} ${CX + 24} ${CY - 2} ${CX + 42} ${CY - 36}`} />
+        </g>
+      );
+    case "DiffAttention":
+      return (
+        <g>
+          {[CX - 34, CX + 34].map((cx, k) => (
+            <g key={cx}>
+              {range(16).map((i) => {
+                const [row, col] = [Math.floor(i / 4), i % 4];
+                return <rect key={i} className={col > row ? "g-hollow" : "g-solid"} opacity={col > row ? 0.4 : k ? 0.35 : col === row - 1 || (row === 3 && col === 0) ? 1 : 0.35} x={cx - 24 + col * 12} y={CY - 24 + row * 12} width={10} height={10} rx={1.5} />;
+              })}
+            </g>
+          ))}
+          <path className="g-line g-thick" d={`M${CX - 4} ${CY} h8`} />
+        </g>
+      );
+    case "GriffinBlock":
+      // Buckets that leak at different speeds.
+      return (
+        <g>
+          {[0.8, 0.35, 0.6, 0.2].map((full, i) => {
+            const bx = CX - 48 + i * 25;
+            return (
+              <g key={i}>
+                <rect className="g-solid" x={bx + 2} y={CY + 18 - 38 * full} width={17} height={38 * full} rx={1.5} />
+                <path className="g-line g-thick" d={`M${bx} ${CY - 24} V${CY + 20} H${bx + 21} V${CY - 24}`} />
+                {range(4 - Math.round(full * 4)).map((d) => <circle key={d} className="g-dot" cx={bx + 10.5} cy={CY + 27 + d * 6} r={1.8} />)}
+              </g>
+            );
+          })}
+        </g>
+      );
+    case "MatrixLSTM":
+      return (
+        <g>
+          <rect className="g-sheet" x={CX - 30} y={CY - 30} width={60} height={60} rx={6} />
+          {range(16).map((i) => <rect key={i} className="g-solid" opacity={0.2 + (((i * 7) % 9) / 9) * 0.75} x={CX - 24 + (i % 4) * 12.4} y={CY - 24 + Math.floor(i / 4) * 12.4} width={10.6} height={10.6} rx={1.5} />)}
+          <path className="g-line g-thick" d={`M${CX + 34} ${CY} h10 v-42 h-88 v42 h8 m-4.5 -4 l4.5 4 l-4.5 4`} />
+        </g>
+      );
+    case "MixerBlock":
+      return (
+        <Grid shape={out.shape}>
+          {(b) => (
+            <g>
+              <rect className="g-solid" x={b.x + 3 * b.cell + 0.75} y={b.y} width={b.cell - 1.5} height={b.rows * b.cell} rx={1.5} />
+              <rect className="g-line g-thick" x={b.x - 2} y={b.y + 2 * b.cell} width={b.cols * b.cell + 4} height={b.cell} rx={1.5} />
+            </g>
+          )}
+        </Grid>
+      );
+    case "Mamba":
+    case "Mamba2":
+      // One state handed from step to step, with a dial that fades it.
+      return (
+        <g>
+          {range(4).map((i) => (
+            <g key={i}>
+              <rect className="g-hollow" x={15 + i * 27} y={CY + 20} width={18} height={14} rx={2} />
+              <path className="g-line" d={`M${24 + i * 27} ${CY + 18} V${CY + 4}`} />
+              <circle className="g-sheet" cx={24 + i * 27} cy={CY - 8} r={11} />
+              <path className="g-solid" d={`M${24 + i * 27} ${CY - 8} v-8 a8 8 0 0 1 ${[0, 6.9, 6.9, -8][i]} ${[16, 12, 4, 8][i]} z`} />
+              {i < 3 && <path className="g-line g-thick" d={`M${36 + i * 27} ${CY - 8} h3`} />}
+            </g>
+          ))}
+        </g>
+      );
     case "PyramidPool":
       return (
         <Sheets shape={out.shape}>
@@ -294,6 +606,7 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
           )}
         </Sheets>
       );
+    case "UpConv":
     case "Upsample":
       return (
         <Sheets shape={out.shape}>
@@ -332,6 +645,7 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
       );
     case "Linear":
       return out.shape.length === 1 ? <Neurons count={out.shape[0]} x={CX + 20} fan={input?.shape[0] ?? 0} /> : <Shape out={out} />;
+    case "GlobalMaxPool":
     case "GlobalAvgPool":
       return (
         <g>
@@ -359,12 +673,64 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
         </g>
       );
     }
+    case "LinearAttention":
+    case "DeltaNet":
+    case "GatedDeltaNet":
+    case "KimiDelta":
+      return <Board type={type} />;
+    case "LatentAttention":
+      return (
+        <g>
+          {range(7).map((i) => (
+            <g key={i}>
+              <rect className="g-hollow" x={CX - 49 + i * 14} y={CY - 12} width={10} height={48} rx={1.5} />
+              <rect className="g-solid" x={CX - 49 + i * 14} y={CY + 22} width={10} height={14} rx={1.5} />
+              {i < 6 && <path className="g-line" d={`M${CX + 40} ${CY - 14} Q${(CX + 40 + CX - 44 + i * 14) / 2} ${CY - 22 - (6 - i) * 7} ${CX - 44 + i * 14} ${CY - 14}`} />}
+            </g>
+          ))}
+          <circle className="g-solid" cx={CX + 40} cy={CY - 14} r={2.4} />
+        </g>
+      );
+    case "FeedForward": {
+      const small = range(4).map((i) => CY - 21 + i * 14);
+      const wide = range(7).map((i) => CY - 39 + i * 13);
+      return (
+        <g>
+          <path className="g-wire" fill="none" d={small.flatMap((a) => wide.map((b) => `M${CX - 38} ${a} L${CX} ${b} L${CX + 38} ${a}`)).join("")} />
+          {small.map((a) => <circle key={a} className="g-dot" cx={CX - 38} cy={a} r={3} />)}
+          {wide.map((b) => <circle key={b} className="g-neuron" cx={CX} cy={b} r={5} />)}
+          {small.map((a) => <circle key={a} className="g-dot" cx={CX + 38} cy={a} r={3} />)}
+        </g>
+      );
+    }
+    case "MixtureOfExperts": {
+      const shown = Math.min(6, Number(params.experts));
+      const busy = Math.min(shown - 1, Number(params.active));
+      return (
+        <g>
+          <circle className="g-solid" cx={CX - 44} cy={CY} r={5} />
+          {range(shown).map((i) => {
+            const y = CY - ((shown - 1) * 15) / 2 + i * 15;
+            const on = i % Math.max(2, Math.floor(shown / busy)) === 1 && Math.floor(i / Math.max(2, Math.floor(shown / busy))) < busy;
+            return (
+              <g key={i}>
+                <path className={on ? "g-line" : "g-wire"} fill="none" d={`M${CX - 38} ${CY} L${CX - 12} ${y}`} />
+                <rect className={on ? "g-solid" : "g-hollow"} x={CX - 10} y={y - 5.5} width={48} height={11} rx={3} />
+              </g>
+            );
+          })}
+        </g>
+      );
+    }
+    case "CausalAttention":
+    case "GroupedAttention":
     case "MultiheadAttention":
     case "TransformerEncoder":
     case "TransformerDecoder":
       return (
         <g transform="translate(0 10)">
-          <Grid shape={out.shape}>{(b) => <Arcs box={b} causal={type === "TransformerDecoder"} />}</Grid>
+          <Grid shape={out.shape}>{(b) => <Arcs box={b} causal={type === "TransformerDecoder" || type === "CausalAttention" || type === "GroupedAttention"} />}</Grid>
+          {type === "GroupedAttention" && Boolean(params.rotary) && <path className="g-line g-thick" d="M58 96 a9 9 0 1 0 9 -9 m-4 -3.5 l4 3.5 l-4 3.5" />}
         </g>
       );
     case "LoopBlock":
@@ -409,10 +775,11 @@ export function LayerIcon({ type, size = 30 }: { type: LayerType; size?: number 
     pool: { shape: [8, 12, 12] },
     dense: { shape: [5] },
     sequence: { shape: [6, 12] },
+    llm: { shape: [6, 12] },
     combine: { shape: [4, 20, 20] },
     io: { shape: [1, 28, 28] },
   };
-  const out = type === "GlobalAvgPool" ? { shape: [5] } : (sample[def.category] ?? { shape: [4] });
+  const out = type === "GlobalAvgPool" || type === "GlobalMaxPool" ? { shape: [5] } : (sample[def.category] ?? { shape: [4] });
   const ins = [type === "Linear" ? { shape: [4] } : { shape: [4, 20, 20] }];
   return (
     <svg className="glyph" width={size} height={size} viewBox={def.slim ? "14 4 48 48" : "6 4 120 120"} aria-hidden>
