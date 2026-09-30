@@ -1,0 +1,163 @@
+import { describe, expect, it } from "vitest";
+import { netContext, resolveData } from "@/core/datasets";
+import { analyze } from "@/core/graph";
+import { LAYERS } from "@/core/layers";
+import { cleanData } from "@/core/project";
+import { buildChain, parseRecipe } from "@/core/recipe";
+import { TEMPLATES } from "@/core/templates";
+import type { LayerType, Params } from "@/core/types";
+
+/**
+ * The blocks are only worth showing off if they are the real ones. Built at
+ * their original size, they must have the weight counts published for them.
+ */
+const names = Array.from({ length: 1000 }, (_, i) => `Class ${i}`);
+const times = (n: number, text: string) => Array(n).fill(text).join(" > ");
+
+/** `bias` is what our plain Conv 2D has on top: a bias before a batch norm, which the originals leave out. */
+const weights = (recipe: string, bias = 0) => {
+  const r = parseRecipe(recipe);
+  expect(r.unknown).toEqual([]);
+  const a = analyze(buildChain(r.layers, { name: "t", data: cleanData({ id: "images", size: 224, classNames: names }) }));
+  expect(a.problem).toBeNull();
+  return a.totalParams - bias;
+};
+
+const stem = "conv 64 7x7 s2 > batchnorm > relu > pool 3 s2";
+const stages = (word: string, plan: Array<[filters: number, blocks: number]>) => plan.map(([f, n], i) => [`${word} ${f}${i ? " s2" : ""}`, ...Array(n - 1).fill(`${word} ${f}`)].join(" > ")).join(" > ");
+
+describe("published weight counts", () => {
+  it("AlexNet", () => expect(analyze(TEMPLATES.find((t) => t.id === "alexnet-full")!.build()).totalParams).toBe(60_965_224));
+  it("VGG-16", () => {
+    const vgg = [[64, 2], [128, 2], [256, 3], [512, 3], [512, 3]].map(([f, n]) => `${times(n, `conv ${f} > relu`)} > pool`).join(" > ");
+    expect(weights(`${vgg} > flatten > dense 4096 > relu > dense 4096 > relu`)).toBe(138_357_544);
+  });
+  it("ResNet-18", () => expect(weights(`${stem} > ${stages("residual", [[64, 2], [128, 2], [256, 2], [512, 2]])} > globalavg`, 64)).toBe(11_689_512));
+  it("ResNet-50", () => expect(weights(`${stem} > ${stages("bottleneck", [[256, 3], [512, 4], [1024, 6], [2048, 3]])} > globalavg`, 64)).toBe(25_557_032));
+  it("ResNeXt-50 32x4d", () => {
+    const wide = (plan: Array<[number, number]>) => plan.map(([f, n], i) => Array.from({ length: n }, (_, j) => `resnext ${f} ${i && !j ? 2 : 1} 32`).join(" > ")).join(" > ");
+    expect(weights(`${stem} > ${wide([[256, 3], [512, 4], [1024, 6], [2048, 3]])} > globalavg`, 64)).toBe(25_028_904);
+  });
+  it("Wide ResNet-50-2", () => expect(weights(`${stem} > ${stages("widebottleneck", [[256, 3], [512, 4], [1024, 6], [2048, 3]])} > globalavg`, 64)).toBe(68_883_240));
+  it("Wide ResNet-28-10", () => {
+    const r = parseRecipe(`conv 16 > ${stages("preact", [[160, 4], [320, 4], [640, 4]])} > batchnorm > relu > globalavg`);
+    const total = analyze(buildChain(r.layers, { name: "t", data: { id: "cifar10" } })).totalParams - 16;
+    expect(total / 1e6).toBeCloseTo(36.5, 1);
+  });
+  it("SqueezeNet 1.1", () => {
+    const fires = [[16, 64, 2], [32, 128, 2], [48, 192, 2], [64, 256, 2]].flatMap(([s, e, n]) => Array(n).fill(`fire ${s} ${e} ${e}`)).join(" > ");
+    expect(weights(`conv 64 s2 > relu > pool 3 s2 > ${fires} > globalavg`)).toBe(1_235_496);
+  });
+  it("ShuffleNetV2", () => {
+    const units = stages("shuffle", [[116, 4], [232, 8], [464, 4]]).replace("shuffle 116", "shuffle 116 s2");
+    expect(weights(`conv 24 s2 > batchnorm > relu > pool 3 s2 > ${units} > conv 1024 1x1 > batchnorm > relu > globalavg`, 24 + 1024)).toBe(2_278_604);
+  });
+  it("ConvMixer-768/32", () => expect(weights(`conv 768 7x7 s7 pad0 > relu > batchnorm > ${times(32, "convmixer 7")} > globalavg`) / 1e6).toBeCloseTo(21.1, 1));
+  it("PoolFormer-S12", () => {
+    const plan = [[64, 2], [128, 2], [320, 6], [512, 2]];
+    const body = plan.map(([f, n], i) => `conv ${f} ${i ? "3x3 s2" : "7x7 s4"} > ${times(n, "poolformer 4")}`).join(" > ");
+    expect(weights(`${body} > globalavg > layernorm`)).toBe(11_915_176);
+  });
+  it("xLSTM 164M", () => {
+    const write = (n: number) => analyze(buildChain(parseRecipe(`embed 768 > ${times(n, "xlstm 4")}`).layers, { name: "t", data: { id: "text" } })).totalParams;
+    expect((24 * (write(2) - write(1)) + 2 * 50_304 * 768 + 768) / 1e6).toBeCloseTo(163.8, 1);
+  });
+  it("Mixtral 8x7B experts, at a quarter of the width", () => {
+    const write = (n: number) => analyze(buildChain(parseRecipe(`embed 1024 > ${times(n, "mixtral 8 2 2048")}`).layers, { name: "t", data: { id: "text" } })).totalParams;
+    expect(write(2) - write(1)).toBe(1024 + 8 * 1024 + 8 * 3 * 1024 * 2048);
+  });
+  it("DenseNet-121", () => {
+    // The original does not shrink after its last block; that step is 2c + c²/2 weights and halves what follows.
+    const all = weights(`${stem} > denseblock 6 32 > denseblock 12 32 > denseblock 24 32 > denseblock 16 32 > batchnorm > relu > globalavg`, 64);
+    const c = 1024;
+    const shrunk = 2 * c + (c * c) / 2;
+    const head = (width: number) => 2 * width + width * 1000 + 1000;
+    expect(all - shrunk - head(c / 2) + head(c)).toBe(7_978_856);
+  });
+  it("MobileNetV2", () => {
+    const rows = [[1, 16, 1, 1], [6, 24, 2, 2], [6, 32, 3, 2], [6, 64, 4, 2], [6, 96, 3, 1], [6, 160, 3, 2], [6, 320, 1, 1]];
+    const blocks = rows.flatMap(([t, c, n, s]) => Array.from({ length: n }, (_, i) => `inverted ${c} ${t} 3 ${i ? 1 : s}`)).join(" > ");
+    expect(weights(`conv 32 s2 > batchnorm > relu > ${blocks} > conv 1280 1x1 > batchnorm > relu > globalavg`, 32 + 1280)).toBe(3_504_872);
+  });
+  it("EfficientNet-B0", () => {
+    const rows = [[1, 3, 1, 16, 1], [6, 3, 2, 24, 2], [6, 5, 2, 40, 2], [6, 3, 2, 80, 3], [6, 5, 1, 112, 3], [6, 5, 2, 192, 4], [6, 3, 1, 320, 1]];
+    const blocks = rows.flatMap(([t, k, s, c, n]) => Array.from({ length: n }, (_, i) => `mbconv ${c} ${t} ${k} ${i ? 1 : s}`)).join(" > ");
+    expect(weights(`conv 32 s2 > batchnorm > silu > ${blocks} > conv 1280 1x1 > batchnorm > silu > globalavg`, 32 + 1280)).toBe(5_288_548);
+  });
+  it("MLP-Mixer B/16", () => expect(weights(`patches 16 768 > ${times(12, "mixer 384 3072")} > layernorm > globalavg`) - 769_000).toBe(59_111_472));
+  it("Mamba 130M", () => {
+    const write = (n: number) => analyze(buildChain(parseRecipe(`embed 768 > ${times(n, "mamba 2 16")}`).layers, { name: "t", data: { id: "text" } })).totalParams;
+    const block = write(2) - write(1);
+    const words = 50_280 * 768; // shared between reading and writing
+    expect(words + 24 * block + 768).toBe(129_135_360);
+  });
+  it("Llama 3 8B, one layer", () => {
+    const write = (n: number) => analyze(buildChain(parseRecipe(`embed 1024 > ${times(n, "rotary 16 4 > swiglu 3584")}`).layers, { name: "t", data: { id: "text" } })).totalParams;
+    // At a quarter of the width: attention d² + d²/4·2 + d², gated layer 3·d·f, two norms.
+    expect(write(2) - write(1)).toBe(2.5 * 1024 ** 2 + 3 * 1024 * 3584 + 2 * 1024);
+  });
+  it("RegNetY-400MF", () => {
+    const plan = [[48, 1], [104, 3], [208, 6], [440, 6]];
+    const body = plan.map(([f, n]) => Array.from({ length: n }, (_, i) => `regnet ${f} ${i ? 1 : 2} ${f / 8}`).join(" > ")).join(" > ");
+    expect(weights(`conv 32 s2 > batchnorm > relu > ${body} > globalavg`, 32)).toBe(4_344_144);
+  });
+  it("ResNet-50 with CBAM", () => {
+    // The paper counts 28.09 million.
+    const plan = [[256, 3], [512, 4], [1024, 6], [2048, 3]] as const;
+    const layers = parseRecipe(`${stem} > ${stages("bottleneck", plan.map(([f, n]) => [f, n]))} > globalavg`).layers.map((l) => (l.type === "ResidualBlock" ? { ...l, params: { ...l.params, cbam: true } } : l));
+    const a = analyze(buildChain(layers, { name: "t", data: cleanData({ id: "images", size: 224, classNames: names }) }));
+    expect((a.totalParams - 64) / 1e6).toBeCloseTo(28.09, 1);
+  });
+  it("EfficientNetV2-S", () => {
+    const fused = [[24, 1, 2, 1], [48, 4, 4, 2], [64, 4, 4, 2]].flatMap(([f, e, n, s]) => Array.from({ length: n }, (_, i) => `fusedmbconv ${f} ${e} 3 ${i ? 1 : s}`));
+    const slim = [[128, 4, 6, 2], [160, 6, 9, 1], [256, 6, 15, 2]].flatMap(([f, e, n, s]) => Array.from({ length: n }, (_, i) => `mbconv ${f} ${e} 3 ${i ? 1 : s}`));
+    expect(weights(`conv 24 s2 > batchnorm > silu > ${[...fused, ...slim].join(" > ")} > conv 1280 1x1 > batchnorm > silu > globalavg`, 24 + 1280)).toBe(21_458_488);
+  });
+  it("GhostNet", () => {
+    const rows = "3 16 16 0 1, 3 48 24 0 2, 3 72 24 0 1, 5 72 40 1 2, 5 120 40 1 1, 3 240 80 0 2, 3 200 80 0 1, 3 184 80 0 1, 3 184 80 0 1, 3 480 112 1 1, 3 672 112 1 1, 5 672 160 1 2, 5 960 160 0 1, 5 960 160 1 1, 5 960 160 0 1, 5 960 160 1 1";
+    const body = rows.split(", ").map((r) => r.split(" ")).map(([k, inner, out, se, s]) => `${se === "1" ? "seghost" : "ghost"} ${out} ${inner} ${k} ${s}`).join(" > ");
+    expect(weights(`conv 16 s2 > batchnorm > relu > ${body} > conv 960 1x1 > batchnorm > relu > globalavg > dense 1280 > relu`, 16 + 960)).toBe(5_182_508);
+  });
+  it("RepVGG-A0", () => {
+    // Published after folding: every block becomes one 3×3 filter with a bias.
+    const plan: Array<[number, number]> = [[48, 1], [48, 2], [96, 4], [192, 14], [1280, 1]];
+    const body = plan.map(([f, n]) => Array.from({ length: n }, (_, i) => `repvgg ${f} ${i ? 1 : 2}`).join(" > ")).join(" > ");
+    let [inputs, extra] = [3, 0];
+    for (const [f, n] of plan) for (let i = 0; i < n; i++) [extra, inputs] = [extra + inputs * f + 3 * f + (i ? 2 * f : 0), f];
+    expect(weights(`${body} > globalavg`, extra)).toBe(8_309_384);
+  });
+  it("FocalNet-T", () => {
+    const plan = [[96, 2], [192, 2], [384, 6], [768, 2]];
+    const body = plan.map(([f, n], i) => `conv ${f} ${i ? "2x2 s2" : "4x4 s4"} pad0 > ${times(n, "focal 2")}`).join(" > ");
+    // The norms after each downsampling (and the last one) sit on channels, which our Layer Norm does after pooling.
+    expect(weights(`${body} > globalavg > layernorm`) + 2 * (96 + 192 + 384 + 768)).toBe(28_427_116);
+  });
+  it("StarNet-S1", () => {
+    const body = [[24, 2], [48, 2], [96, 8], [192, 3]].map(([f, n]) => `conv ${f} s2 > batchnorm > ${times(n, "star 4")}`).join(" > ");
+    expect(weights(`conv 32 s2 > batchnorm > relu > ${body} > batchnorm > globalavg`) / 1e6).toBeCloseTo(2.9, 1);
+  });
+  const text = (recipe: string) => {
+    const r = parseRecipe(recipe);
+    expect(r.unknown).toEqual([]);
+    return analyze(buildChain(r.layers, { name: "t", data: { id: "text" } })).totalParams;
+  };
+  /** What `block` adds at a width of `d`. */
+  const block = (d: number, recipe: string) => text(`embed ${d} > ${recipe} > ${recipe}`) - text(`embed ${d} > ${recipe}`);
+  /** The same for sizes beyond what the sliders reach. */
+  const big = (d: number, type: LayerType, params: Params) => LAYERS[type].params([{ shape: [64, d] }], { ...LAYERS[type].defaults, ...params }, netContext(resolveData({ id: "text" })));
+  it("Mamba-2 130M", () => expect(24 * big(768, "Mamba2", { heads: 24, state: 128 }) + 50_288 * 768 + 768).toBe(128_989_632));
+  it("LFM2-350M", () => {
+    // 10 short convolutions and 6 attention layers, each followed by a dense part; word table shared with the output.
+    const dense = block(1024, "swiglu 4608");
+    expect(10 * block(1024, "shortconv 3") + 6 * (block(1024, "qwenattention 16 8")) + 16 * dense + 65_536 * 1024 + 1024).toBe(354_483_968);
+  });
+  it("OLMo 2 7B", () => {
+    // Off by the size of a few norms: the original evens out questions and keys before splitting them into heads.
+    const layer = big(4096, "GroupedAttention", { heads: 32, groups: 32, level: true, after: true, before: false }) + big(4096, "FeedForward", { inner: 11008, style: "swiglu", after: true, before: false });
+    expect((32 * layer + 2 * 100_352 * 4096 + 4096) / 1e9).toBeCloseTo(7.3, 1);
+  });
+  it("Mistral 7B", () => {
+    const layer = big(4096, "GroupedAttention", { heads: 32, groups: 8 }) + big(4096, "FeedForward", { inner: 14336, style: "swiglu" });
+    expect(32 * layer + 2 * 32_000 * 4096 + 4096).toBe(7_241_732_096);
+  });
+});
