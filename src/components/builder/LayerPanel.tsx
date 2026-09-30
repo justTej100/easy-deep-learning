@@ -1,16 +1,12 @@
 import { LayerIcon } from "@/components/Glyph";
+import { Inside } from "@/components/Inside";
+import { describe } from "@/components/words";
 import { applyFix, branchCandidates, connect, removeEdge, removeNodes, setParams, sourcesOf, type Analysis } from "@/core/graph";
 import { CATEGORIES, LAYERS, fmt, type Fix } from "@/core/layers";
-import type { NetNode, Project, Tensor } from "@/core/types";
+import { insideOf } from "@/core/inside";
+import type { NetNode, Project } from "@/core/types";
 import { NumberField } from "./NumberField";
 import type { Edit } from "./useProject";
-
-const describe = (t: Tensor) => {
-  if (t.tokens) return `${t.shape[0]} ids`;
-  if (t.shape.length === 3) return `${t.shape[0]} map${t.shape[0] === 1 ? "" : "s"} of ${t.shape[1]}×${t.shape[2]}`;
-  if (t.shape.length === 2) return `${t.shape[0]} steps of ${t.shape[1]}`;
-  return `${t.shape[0].toLocaleString("en-US")} number${t.shape[0] === 1 ? "" : "s"}`;
-};
 
 type Props = { project: Project; analysis: Analysis; node: NetNode; nameOf: (id: string) => string; edit: Edit; onDuplicate: () => void; onSetup: () => void };
 
@@ -20,6 +16,9 @@ export function LayerPanel({ project, analysis, node, nameOf, edit, onDuplicate,
   const candidates = branchCandidates(project, analysis, node.id);
   const branches = def.multi ? sourcesOf(project, node.id) : [];
   const fixed = node.type === "Input" || node.type === "Output";
+  const width = info.out && info.ins[0]?.shape.length === 2 ? info.ins[0].shape[1] : 0;
+  const remembers = width ? def.state?.(width, node.params) : undefined;
+  const inside = insideOf(node.type, node.params, !info.out || !info.ins[0] || fmt(info.out.shape) === fmt(info.ins[0].shape));
   const fix = (f: Fix) => edit((p) => applyFix(p, node.id, f));
 
   return (
@@ -62,6 +61,14 @@ export function LayerPanel({ project, analysis, node, nameOf, edit, onDuplicate,
             <dd>{info.params ? info.params.toLocaleString("en-US") : "None"}</dd>
           </div>
         </dl>
+      )}
+
+      {remembers && (
+        <p className="hint">
+          {"fixed" in remembers
+            ? `To write long texts it has to remember ${Math.round(remembers.fixed).toLocaleString("en-US")} numbers in total. That never grows.`
+            : `To write long texts it has to remember ${remembers.perStep.toLocaleString("en-US")} numbers per step: ${(remembers.perStep * info.ins[0].shape[0]).toLocaleString("en-US")} after ${info.ins[0].shape[0]} steps, and rising.`}
+        </p>
       )}
 
       {def.fields.length > 0 && (
@@ -138,6 +145,13 @@ export function LayerPanel({ project, analysis, node, nameOf, edit, onDuplicate,
         <h3>Think of it as</h3>
         <p>{def.analogy}</p>
       </section>
+
+      {inside && (
+        <section>
+          <h3>What is inside</h3>
+          <Inside flow={inside} />
+        </section>
+      )}
 
       {!fixed && (
         <div className="row">

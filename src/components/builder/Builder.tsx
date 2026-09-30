@@ -19,10 +19,12 @@ import {
   nodeSize,
   removeEdge,
   removeNodes,
+  straight,
 } from "@/core/graph";
 import { LAYERS, fmt, isLayerType } from "@/core/layers";
 import { fileStem, shareHash } from "@/core/project";
 import { starterFor } from "@/core/recipe";
+import { SHOWCASE } from "@/core/templates";
 import type { LayerType, Project } from "@/core/types";
 import { CodePanel } from "./CodePanel";
 import { ColabDialog } from "./ColabDialog";
@@ -50,6 +52,7 @@ function Workspace() {
   const [initial] = useState(openProject);
   const { project, edit, undo, redo, canUndo, canRedo } = useProject(initial);
   const analysis = useMemo(() => analyze({ nodes: project.nodes, edges: project.edges, data: project.data }), [project.nodes, project.edges, project.data]);
+  const page = SHOWCASE.find((t) => t.name === project.name)?.page;
   const flow = useReactFlow();
   const [theme] = useTheme();
   const [selected, setSelected] = useState<string | null>(null);
@@ -195,18 +198,19 @@ function Workspace() {
         const b = analysis.info.get(e.target)!;
         const from = a.out && fmt(a.out.shape);
         const before = a.ins[0] && fmt(a.ins[0].shape);
-        const skip = b.depth - a.depth > 1;
+        const far = b.depth - a.depth > 1;
+        const skip = far && !straight(project.nodes, project.nodes.find((n) => n.id === e.source)!, project.nodes.find((n) => n.id === e.target)!);
         return {
           id: e.id,
           type: "flow",
           source: e.source,
           target: e.target,
           selected: e.id === edge,
-          // The shape is only worth repeating where it changed.
-          data: { skip, label: from && (from !== before || skip || !project.autoLayout) ? from : "", walking: e.target === walkingId, target: e.id === target, onInsert: pickSlot },
+          // The shape is only worth repeating where it changed, and where no caption is in the way.
+          data: { skip, label: from && far === skip && (from !== before || skip || !project.autoLayout) ? from : "", walking: e.target === walkingId, target: e.id === target, onInsert: pickSlot },
         };
       }),
-    [project.edges, project.autoLayout, analysis, edge, target, walkingId, pickSlot],
+    [project.nodes, project.edges, project.autoLayout, analysis, edge, target, walkingId, pickSlot],
   );
 
   const onNodesChange = useCallback(
@@ -282,6 +286,11 @@ function Workspace() {
           onChange={(e) => edit((p) => ({ ...p, name: e.target.value }), "name")}
           onBlur={() => !project.name.trim() && edit((p) => ({ ...p, name: "My network" }), "name")}
         />
+        {page && (
+          <Link href={`/networks/${page}`} className="link wide-only" prefetch={false}>
+            How it works
+          </Link>
+        )}
         <div className="row">
           <button type="button" className="btn icon" disabled={!canUndo} onClick={undo} aria-label="Undo" title="Undo (Ctrl+Z)">
             ↶
