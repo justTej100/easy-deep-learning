@@ -5,7 +5,8 @@
     python scripts/check_exports.py exports pytorch 1/3    # first of 3 shards
 
 For each export: build it, push a batch through, and compare the output shape
-and weight count with what the app shows. Notebooks are run cell by cell, and
+and weight count with what the app shows. Networks that write must not see later
+letters. Notebooks are run cell by cell, and
 those on generated data or small made-up files are trained for one epoch.
 Nothing is downloaded.
 """
@@ -70,6 +71,15 @@ def batch(meta):
     return np.random.rand(4, *meta["input"]).astype("float32")
 
 
+def check_order(meta, model):
+    """Changing the last letters must not change any guess made before them."""
+    x = batch(meta)
+    changed, half = x.copy(), x.shape[1] // 2
+    changed[:, half:] = (changed[:, half:] + 1) % meta["vocab"]
+    before, after = model(x)[:, :half], model(changed)[:, :half]
+    assert np.abs(before - after).max() < 1e-3, "a step can see later letters"
+
+
 def check_torch(scope, meta):
     model = scope["Network"]()
     y = model(torch.from_numpy(batch(meta)))
@@ -77,9 +87,14 @@ def check_torch(scope, meta):
     count = sum(p.numel() for p in model.parameters())
     assert count == meta["params"], f"{count} weights, app says {meta['params']}"
     y.square().mean().backward()
+    if meta["data"] == "text":
+        model.eval()
+        check_order(meta, lambda x: model(torch.from_numpy(x)).detach().numpy())
 
 
 def check_keras(scope, meta):
+    import keras
+
     model = scope["build_network"]()
     x = batch(meta)
     if x.ndim == 4:
@@ -88,6 +103,12 @@ def check_keras(scope, meta):
     out = meta["out"]
     want = [out[1], out[2], out[0]] if len(out) == 3 else out
     assert list(y.shape) == [4, *want], f"output {tuple(y.shape)}, app says {want}"
+    count = sum(int(np.prod(w.shape)) for w in model.trainable_weights)
+    # PyTorch keeps a second, redundant bias in every LSTM. The app shows PyTorch's count.
+    count += sum(4 * layer.units for layer in model._flatten_layers() if isinstance(layer, keras.layers.LSTM))
+    assert count == meta["params"], f"{count} weights, app says {meta['params']}"
+    if meta["data"] == "text":
+        check_order(meta, lambda x: keras.ops.convert_to_numpy(model(x)))
 
 
 def check(path):

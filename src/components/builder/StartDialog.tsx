@@ -3,7 +3,7 @@ import { NetworkSketch } from "@/components/NetworkSketch";
 import { DATASET_IDS, resolveData } from "@/core/datasets";
 import { RECIPE_WORDS, buildChain, parseRecipe, toRecipe } from "@/core/recipe";
 import { readProject } from "@/core/project";
-import { TEMPLATES } from "@/core/templates";
+import { SHOWCASE, STARTERS } from "@/core/templates";
 import type { DatasetId, Project } from "@/core/types";
 import { Modal } from "./Modal";
 
@@ -12,7 +12,13 @@ export function StartDialog({ project, onOpen, onClose }: { project: Project; on
   const [text, setText] = useState(() => toRecipe(project) ?? "conv 16 > relu > pool > dense 64 > relu");
   const [problem, setProblem] = useState("");
   const file = useRef<HTMLInputElement>(null);
-  const templates = useMemo(() => TEMPLATES.map((t) => ({ ...t, project: t.build() })), []);
+  const groups = useMemo(
+    () => [
+      { title: "Or start from one that works", templates: STARTERS.map((t) => ({ ...t, project: t.build() })) },
+      { title: "Or open a famous network", templates: SHOWCASE.map((t) => ({ ...t, name: `${t.name} (${t.about.year})`, project: t.build() })) },
+    ],
+    [],
+  );
   const recipe = useMemo(() => parseRecipe(text), [text]);
   const preview = useMemo(
     () => buildChain(recipe.layers, { name: "My network", data: data === project.data.id ? project.data : { id: data }, goal: recipe.goal }),
@@ -56,18 +62,20 @@ export function StartDialog({ project, onOpen, onClose }: { project: Project; on
         </div>
       </section>
 
-      <section>
-        <h3>Or start from one that works</h3>
-        <div className="cards">
-          {templates.map((t) => (
-            <button key={t.id} type="button" className="card" onClick={() => onOpen(t.project, `Opened ${t.name}.`)}>
-              <NetworkSketch project={t.project} label="" />
-              <strong>{t.name}</strong>
-              <span>{t.blurb}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+      {groups.map(({ title, templates }) => (
+        <section key={title}>
+          <h3>{title}</h3>
+          <div className="cards">
+            {templates.map((t) => (
+              <button key={t.id} type="button" className="card" onClick={() => onOpen(t.project, `Opened ${t.project.name}.`)}>
+                <NetworkSketch project={t.project} label="" />
+                <strong>{t.name}</strong>
+                <span>{t.blurb}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
 
       <section>
         <h3>Or open a saved file</h3>

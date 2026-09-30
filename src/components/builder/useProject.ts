@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer } from "react";
 import { readHash, readProject } from "@/core/project";
-import { starterProject } from "@/core/templates";
+import { TEMPLATES, starterProject } from "@/core/templates";
 import type { Project } from "@/core/types";
 
 const KEY = "edl-project";
@@ -35,7 +35,10 @@ function open(): { history: History; notice: string } {
   }
   const start = (now: Project, past: Project[] = []): History => ({ past, now, future: [], tag: null });
   try {
-    const shared = readHash(window.location.hash);
+    const named = window.location.hash.match(/^#open=([\w-]+)$/)?.[1];
+    const template = named ? TEMPLATES.find((t) => t.id === named) : undefined;
+    if (named && !template) throw new Error("There is no network with that name here.");
+    const shared = template ? template.build() : readHash(window.location.hash);
     if (shared) {
       return { history: start(shared, saved ? [saved] : []), notice: saved ? "Opened the linked network. Undo brings yours back." : "" };
     }
@@ -52,7 +55,7 @@ export function useProject(initial: ReturnType<typeof open>) {
 
   useEffect(() => {
     // The link did its job. Clearing it stops a refresh from undoing later edits.
-    if (window.location.hash.startsWith("#p=")) window.history.replaceState(null, "", window.location.pathname);
+    if (/^#(p|open)=/.test(window.location.hash)) window.history.replaceState(null, "", window.location.pathname);
   }, []);
 
   useEffect(() => {

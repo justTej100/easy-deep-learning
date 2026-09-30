@@ -1,5 +1,5 @@
 import { buildChain, parseRecipe } from "@/core/recipe";
-import { TEMPLATES } from "@/core/templates";
+import { TEMPLATES, wired } from "@/core/templates";
 import type { DatasetId, Project } from "@/core/types";
 import { cleanData } from "@/core/project";
 
@@ -28,6 +28,27 @@ export const ZOO: Record<string, Project> = {
   detect_autoencoder: chain("shapes", "pool 8 > flatten > dense 8 > rebuild"),
   text_gru: chain("text", "embed 6 > gru 8 2 > batchnorm", { size: 16 }),
   text_swapped: chain("text", "embed 8 > position > transformer 1 2 8 > bilstm 4 > attention 2", { size: 12 }),
+  text_gpt2_parts: chain("text", "embed 12 > learnedpos > causalattention 3 > ffn 20 > swiglu 14 > situglu 10 > rmsnorm > situ", { size: 20 }),
+  text_memories: chain("text", "embed 12 > linearattention 2 > deltanet 3 > gateddelta 2 > kda 4 > rmsnorm", { size: 37 }),
+  text_kimi_parts: chain("text", "embed 12 > kda 2 > moe 5 2 6 > mla 3 5 > latentmoe 3 3 6 7 > gatedmla 2 4", { size: 20 }),
+  series_memory: chain("waves", "dense 8 > gateddelta 2 > ffn 9 > globalavg > rmsnorm"),
+  image_blocks: chain("cifar10", "conv 7 3x3 > residual 10 s2 > seresidual 10 > bottleneck 9 > convnext 5 > convnextv1 3 > se 4 > inverted 9 3 5 > mbconv 11 1 3 2 > noise 0.2 > lrn"),
+  image_more_blocks: chain("cifar10", "conv 8 > resnext 16 1 4 > widebottleneck 24 2 > fire 4 6 7 > xception 12 3 2 > xception 12 1 > shuffle 16 2 > shuffle 16 > convmixer 5 > poolformer 2"),
+  image_attention: chain("cifar10", "conv 10 > preact 10 > preact 12 2 > c2psa 2 > pool 2 > patches 4 6 > gmlp 10 > fourier > flatten > highway > kan 5 3"),
+  image_wide_attention: chain("cifar10", "conv 256 4x4 s4 pad0 > c2psa 1 > globalavg"),
+  image_blocks_odd: chain("digits", "conv 9 g1 > conv 12 g3 s2 pad0 > denseblock 3 5 > inception 3 4 5 2 3 2 > merge 8 > swin 2 3 > shiftedswin 4 3 > upconv 5 3 > pool 4"),
+  image_windows: chain("images", "conv 8 2x2 s2 pad0 > swin 2 4 > shiftedswin 2 4 > swin 1 3 > globalavg", { channels: 3, size: 48, classNames: ["a", "b"] }),
+  image_denoiser: chain("cifar10", "noise 0.3 > conv 6 > pool > upconv 4 > rebuild"),
+  series_mixer: chain("waves", "dense 8 > mixer 6 10 > mamba 1 3"),
+  text_modern: chain("text", "embed 12 > rotary 6 3 > gatedrotary 3 1 > mamba 2 4 > moe 4 1 6", { size: 21 }),
+  text_past_only: chain("text", "embed 12 > wavenet 1 > wavenet 4 3 > causalgmlp 10 > retention 3 > diffattention 2 1 > griffin 3 > xlstm 3 > kan 6 2 > highway", { size: 21 }),
+  text_options: chain("text", "embed 12 > localrotary 3 1 4 > gemmaattention 2 1 5 > gemmaffn 14 > geglu 9 > bitrotary 2 2 > bitswiglu 10 > mixtral 3 2 7", { size: 21 }),
+  image_third_blocks: chain("cifar10", "conv 8 > regnet 12 2 3 > regnet 12 1 4 > cbamresidual 9 > cbam 4 > ghost 7 9 > seghost 10 21 5 2 > seghost 10 14 3 > repvgg 10 > repvgg 12 2 > fusedmbconv 12 1 > fusedmbconv 14 3 5 > globalmax"),
+  image_third_attention: chain("cifar10", "conv 12 > focal 1 > focal 3 > naf > star 2 > gridswin 3 4 > pixelshuffle 2 > pool 4 > patches 4 6 > bimamba 1 3 > bimamba 2 2"),
+  text_third_parts: chain("text", "embed 12 > tcn 10 2 > tcn 10 4 2 > s4d 3 > hyena > shortconv > shortconv 4 > mamba2 3 5 > rwkv 2 > channelmix 7", { size: 21 }),
+  text_norms: chain("text", "embed 12 > olmoattention 3 1 > olmoffn 14 > qwenattention 2 1 > sharedattention 2 2", { size: 21 }),
+  series_third: chain("waves", "dense 8 > s4d 4 > hyena > tcn 9 1 > rwkv 3 > globalmax"),
+  image_add: wired("add", "Add", "", { id: "digits" }, [["a", "Conv2d", { filters: 4 }], ["b", "Conv2d", { filters: 4 }], ["sum", "Add"], ["flat", "Flatten"]], ["input>a>b>sum>flat>output", "a>sum"]).build(),
   image_patches: chain("cifar10", "conv 5 > patches 5 6 > gpt 1 2 8 > flatten"),
   folder_cnn: chain("images", "conv 4 > pool 4 > globalavg", { channels: 1, size: 32, classNames: ["cat", "dog", "owl"] }),
 };

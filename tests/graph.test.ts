@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { DATASET_IDS, describeTable, parseCsv } from "@/core/datasets";
-import { analyze, autoFix, branchCandidates, canConnect, connect, insertAfter, insertOnEdge, layout, makeEdge, makeNode, nodeSize, removeNodes, sourcesOf } from "@/core/graph";
+import { analyze, autoFix, branchCandidates, canConnect, connect, insertAfter, insertOnEdge, layout, makeEdge, makeNode, nodeSize, removeNodes, sourcesOf, straight } from "@/core/graph";
 import { generate } from "@/core/codegen";
 import { cleanData, readHash, readProject, shareHash } from "@/core/project";
 import { buildChain, parseRecipe, starterFor, toRecipe } from "@/core/recipe";
-import { TEMPLATES, starterProject } from "@/core/templates";
+import { FAMOUS } from "@/core/famous";
+import { SHOWCASE, TEMPLATES, starterProject } from "@/core/templates";
 import type { DatasetId, Project } from "@/core/types";
 import { ZOO } from "./zoo";
 
@@ -77,6 +78,25 @@ describe("editing", () => {
         expect(apart, `${a.id} and ${b.id}`).toBe(true);
       }
   });
+
+  it("fills its rows evenly instead of leaving one layer alone on the last", () => {
+    for (const [name, p] of Object.entries(ZOO)) {
+      const rows = new Map<number, number>();
+      for (const n of layout(p).nodes) rows.set(n.y + nodeSize(n.type).anchor, (rows.get(n.y + nodeSize(n.type).anchor) ?? 0) + 1);
+      const last = rows.get(Math.max(...rows.keys()))!;
+      if (rows.size > 1) expect(last, name).toBeGreaterThan(1);
+    }
+  });
+
+  it("a shortcut runs straight between two branches and arches over a layer in its way", () => {
+    const ends = (id: string, from: string, to: string) => {
+      const { nodes } = TEMPLATES.find((t) => t.id === id)!.build();
+      const find = (n: string) => nodes.find((x) => x.id === n)!;
+      return straight(nodes, find(from), find(to));
+    };
+    expect(ends("gpt-neox", "embed", "add1")).toBe(true);
+    expect(ends("yolo", "csp1", "join")).toBe(false);
+  });
 });
 
 describe("recipes", () => {
@@ -91,8 +111,19 @@ describe("recipes", () => {
     const text = toRecipe(p);
     if (text === null) return;
     const again = buildChain(parseRecipe(text).layers, { name: "t", data: p.data, goal: parseRecipe(text).goal });
+    expect(again.nodes.at(-1)!.params.goal).toBe(p.nodes.find((n) => n.type === "Output")!.params.goal);
     expect(again.nodes.filter((n) => n.type !== "Output").map((n) => [n.type, n.params])).toEqual(p.nodes.filter((n) => n.type !== "Output").map((n) => [n.type, n.params]));
   });
+});
+
+describe("famous networks", () => {
+  const all = SHOWCASE.map((t) => [t.id, t, t.build()] as const);
+  it.each(all)("%s is wired exactly as written, with nothing patched in", (id, _t, p) => {
+    const written = FAMOUS.find((f) => f.id === id)!;
+    const layers = "recipe" in written ? parseRecipe(written.recipe).layers.length : written.nodes.length;
+    expect(p.nodes.length).toBe(layers + 2);
+  });
+  it("the U-Net rebuilds pictures", () => expect(all.find(([id]) => id === "unet")![2].nodes.at(-1)!.params.goal).toBe("rebuild"));
 });
 
 describe("finding objects and writing text", () => {
