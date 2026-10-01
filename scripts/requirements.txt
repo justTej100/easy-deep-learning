@@ -3,7 +3,7 @@ torch==2.16.0+cpu ; sys_platform == "linux"
 torch==2.16.0 ; sys_platform != "linux"
 torchvision==0.29.2+cpu ; sys_platform == "linux"
 torchvision==0.29.2 ; sys_platform != "linux"
-numpy
+numpy<2.6  # TensorFlow 2.22 cannot be imported with NumPy 2.6
 pandas
 matplotlib
 pillow

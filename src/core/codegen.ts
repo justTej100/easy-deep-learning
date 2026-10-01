@@ -596,7 +596,7 @@ export function generate(p: Project, framework: Framework, a = analyze(p)): Gene
   if (!a.ok) return { ok: false, error: a.problem?.message ?? "Connect your layers to the output first." };
   const d = resolveData(p.data);
   const sections = framework === "pytorch" ? torchSections(p, a, d) : kerasSections(p, a, d);
-  const needs = framework === "pytorch" ? `torch${d.kind === "image" && d.task !== "detect" ? " torchvision" : ""}` : "keras tensorflow";
+  const needs = framework === "pytorch" ? `torch${d.kind === "image" && d.task !== "detect" ? " torchvision" : ""}` : 'keras tensorflow "numpy<2.6"';
   const extra = d.id === "csv" ? " pandas" : d.task === "detect" ? " numpy matplotlib pillow" : "";
   const intro = block(`"""
 ${p.name.replace(/["\\]/g, "'")}
