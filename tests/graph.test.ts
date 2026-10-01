@@ -252,4 +252,12 @@ describe("networks with two inputs", () => {
     const wrong = connect(p, captions.id, "output");
     expect(analyze(wrong).problem?.message).toContain("Match");
   });
+  it("connects the letters to an Engram", () => {
+    const r = parseRecipe("embed 16");
+    const p = insertAfter(buildChain(r.layers, { name: "t", data: { id: "text" } }), null, makeNode("Engram"));
+    expect(analyze(p).ok).toBe(false);
+    const fixed = autoFix(p);
+    expect(analyze(fixed).problem).toBeNull();
+    expect(sourcesOf(fixed, fixed.nodes.find((n) => n.type === "Engram")!.id)).toContain("input");
+  });
 });

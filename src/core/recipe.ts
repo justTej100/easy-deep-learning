@@ -92,6 +92,22 @@ word("avgpool avgpool2d averagepool", "AvgPool2d", ["size"]);
 word("globalavg globalpool globalavgpool gap average", "GlobalAvgPool");
 word("globalmax globalmaxpool", "GlobalMaxPool");
 word("match", "Match");
+word("exclusive xsa", "GroupedAttention", ["heads", "groups"], { exclusive: true });
+word("deltaproduct", "DeltaNet", ["heads", "writes"], { writes: 2 });
+word("gateddeltaproduct", "GatedDeltaNet", ["heads", "writes"], { writes: 2 });
+word("canon", "Canon", ["kernel"]);
+word("mamba3", "Mamba3", ["heads", "state"]);
+word("csa compressedattention", "CompressedAttention", ["heads", "block", "recent"]);
+word("hca", "CompressedAttention", ["heads", "block", "recent"], { overlap: false, block: 16 });
+word("hyperconnections mhc", "HyperStreams", ["layers", "heads", "inner"]);
+word("ihc", "HyperStreams", ["layers", "heads", "inner"], { mix: false });
+word("looped ouro", "LoopedTransformer", ["loops", "layers", "heads", "inner"]);
+word("recursive trm", "RecursiveReasoner", ["heads", "inner", "think", "rounds"]);
+word("vit5 modernvit", "PictureTransformer", ["layers", "heads", "inner", "registers"]);
+word("jit", "PictureTransformer", ["layers", "heads", "inner"], { style: "swiglu", registers: 0, quiet: false });
+word("unpatch unpatches", "Unpatchify", ["size"]);
+word("mambavision", "MambaVisionMixer", ["state"]);
+word("areaattention a2c2f", "AreaAttention", ["filters", "depth", "areas"]);
 word("laststep", "LastStep");
 word("flatten", "Flatten");
 word("reshape", "Reshape", ["channels", "height", "width"]);
@@ -137,7 +153,7 @@ word("batchnorm bn norm batchnorm1d batchnorm2d", "BatchNorm");
 word("layernorm ln", "LayerNorm");
 word("loop", "LoopBlock", ["repeats"]);
 
-export const RECIPE_WORDS = ["conv", "pool", "dense", "relu", "dropout", "batchnorm", "globalavg", "globalmax", "laststep", "flatten", "lstm", "gru", "attention", "transformer", "gpt", "patches", "convblock", "csp", "sppf", "upsample", "depthwise", "residual", "inverted", "mbconv", "inception", "denseblock", "convnext", "swin", "upconv", "mixer", "resnext", "fire", "xception", "shuffle", "convmixer", "poolformer", "regnet", "cbam", "ghost", "repvgg", "focal", "naf", "star", "pixelshuffle", "highway", "kan", "gmlp", "fourier", "wavenet", "tcn", "s4d", "hyena", "shortconv", "rotary", "mamba", "mamba2", "rwkv", "channelmix", "retention", "griffin", "xlstm", "diffattention", "causalattention", "linearattention", "deltanet", "gateddelta", "kda", "mla", "ffn", "swiglu", "moe", "loop"];
+export const RECIPE_WORDS = ["conv", "pool", "dense", "relu", "dropout", "batchnorm", "globalavg", "globalmax", "laststep", "flatten", "lstm", "gru", "attention", "transformer", "gpt", "patches", "convblock", "csp", "sppf", "upsample", "depthwise", "residual", "inverted", "mbconv", "inception", "denseblock", "convnext", "swin", "upconv", "mixer", "vit5", "unpatch", "mambavision", "areaattention", "recursive", "resnext", "fire", "xception", "shuffle", "convmixer", "poolformer", "regnet", "cbam", "ghost", "repvgg", "focal", "naf", "star", "pixelshuffle", "highway", "kan", "gmlp", "fourier", "wavenet", "tcn", "s4d", "hyena", "shortconv", "rotary", "mamba", "mamba2", "mamba3", "rwkv", "channelmix", "retention", "griffin", "xlstm", "diffattention", "causalattention", "linearattention", "deltanet", "deltaproduct", "gateddelta", "kda", "mla", "exclusive", "csa", "canon", "mhc", "looped", "ffn", "swiglu", "moe", "loop"];
 
 export type Recipe = { layers: Array<{ type: LayerType; params: Params }>; unknown: string[]; goal: "classify" | "rebuild" };
 

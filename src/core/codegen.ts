@@ -3,6 +3,7 @@ import { analyze, sourcesOf, type Analysis } from "./graph";
 import { LAYERS, fmt } from "./layers";
 import { LLM_KERAS, LLM_TORCH } from "./llmCode";
 import { MIXING_KERAS, MIXING_TORCH } from "./mixingCode";
+import { RECENT_KERAS, RECENT_TORCH } from "./recentCode";
 import { VISION_KERAS, VISION_TORCH } from "./visionCode";
 import { detectData, detectTools, textData, writeTool } from "./tasks";
 import type { Project } from "./types";
@@ -290,6 +291,7 @@ const torchEvaluate = (rebuild: boolean) => `def evaluate(model, loader, device)
 const TORCH_HELPERS: Record<string, string> = {
   ...VISION_TORCH,
   ...MIXING_TORCH,
+  ...RECENT_TORCH,
   ...LLM_TORCH,
   conv_block: `
 def conv_block(inputs, outputs, kernel=1, stride=1):
@@ -446,6 +448,7 @@ def evaluate(model, loader, device):
 const KERAS_HELPERS: Record<string, string> = {
   ...VISION_KERAS,
   ...MIXING_KERAS,
+  ...RECENT_KERAS,
   ...LLM_KERAS,
   positions: `
 def positions(length, width):

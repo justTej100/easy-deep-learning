@@ -7,8 +7,8 @@ import type { LayerType, Params, Tensor } from "./types";
  * connection), so a network is simply a stack of them.
  */
 
-const SKIP: Field = { kind: "toggle", key: "skip", label: "Skip connection", help: "Adds the input back to the result. Deep stacks need it." };
-const HEADS = num("heads", "Heads", "Attention patterns learned side by side.", 1, 16);
+export const SKIP: Field = { kind: "toggle", key: "skip", label: "Skip connection", help: "Adds the input back to the result. Deep stacks need it." };
+export const HEADS = num("heads", "Heads", "Attention patterns learned side by side.", 1, 16);
 const STYLE: Field = {
   kind: "select",
   key: "style",
@@ -29,7 +29,7 @@ const extras = (p: Params) => `${p.before ? "" : ", before=False"}${p.after ? ",
 
 const wants = "a sequence (steps×features)";
 
-const emit = (c: EmitContext, call: string, helpers: string[]): { torch: TorchCode; keras: KerasCode } => {
+export const emit = (c: EmitContext, call: string, helpers: string[]): { torch: TorchCode; keras: KerasCode } => {
   const [x] = c.xs;
   const plus = c.p.skip ? `${x} + ` : "";
   return {
@@ -43,35 +43,40 @@ const snake = (call: string) => call.replace(/^\w+/, (name) => name.replace(/([a
 
 type Text = { what: string; why: string; analogy: string };
 
+/** DeltaProduct: more corrections at every step. */
+const WRITES = num("writes", "Facts per step", "How many facts each step corrects in the memory. 2 or 3 make it a DeltaProduct, which can keep track of things that swap places.", 1, 4);
+
 function memory(type: LayerType, label: string, rule: "linear" | "delta" | "gated" | "kimi", text: Text): LayerDef {
-  const call = (c: EmitContext) => `MemoryAttention(${last(c.ins[0].shape)}, ${c.p.heads}, "${rule}")`;
+  const several = rule === "delta" || rule === "gated";
+  const call = (c: EmitContext) => `MemoryAttention(${last(c.ins[0].shape)}, ${c.p.heads}, "${rule}"${n(c.p, "writes") > 1 ? `, writes=${c.p.writes}` : ""})`;
   return {
     type,
     stem: { linear: "linear_attention", delta: "delta", gated: "gated_delta", kimi: "kimi_delta" }[rule],
     label,
     category: "llm",
     ...text,
-    fields: [HEADS, SKIP],
-    defaults: { heads: 4, skip: true },
+    fields: several ? [HEADS, WRITES, SKIP] : [HEADS, SKIP],
+    defaults: { heads: 4, ...(several ? { writes: 1 } : {}), skip: true },
     infer: ([t], p) => need(label, t, [2], wants) ?? headsError(label, last(t.shape), n(p, "heads")) ?? { out: { shape: t.shape } },
     params: ([t], p) => {
       const d = last(t.shape);
       const h = n(p, "heads");
-      const write = rule === "linear" ? 0 : d * h + h;
+      const facts = several ? n(p, "writes") : 1;
+      const write = rule === "linear" ? 0 : facts * (d * h + h);
       const keep = rule === "gated" ? d * h + h : rule === "kimi" ? d * d + d : 0;
       // The gated rules also get a short convolution, a norm per head and an output gate.
-      const extras = rule === "gated" || rule === "kimi" ? 12 * d + d / h + d * d : 0;
-      return d + 4 * d * d + write + keep + extras;
+      const extras = rule === "gated" || rule === "kimi" ? 4 * (1 + 2 * facts) * d + d / h + d * d : 0;
+      return d + (2 + 2 * facts) * d * d + write + keep + extras;
     },
-    summary: (p) => `${p.heads} heads`,
-    state: (d, p) => ({ fixed: (d * d) / n(p, "heads") + (rule === "linear" ? d : rule === "delta" ? 0 : 9 * d) }),
+    summary: (p) => (n(p, "writes") > 1 ? `${p.heads} heads, ${p.writes} facts` : `${p.heads} heads`),
+    state: (d, p) => ({ fixed: (d * d) / n(p, "heads") + (rule === "linear" ? d : rule === "delta" ? 0 : 3 * (1 + 2 * (several ? n(p, "writes") : 1)) * d) }),
     torch: (c) => emit(c, call(c), ["memory"]).torch,
     keras: (c) => emit(c, call(c), ["memory"]).keras,
   };
 }
 
 /** `size` must split evenly into `parts`; offer the nearest count that works. */
-function shareError(label: string, size: number, parts: number, key: string, word: string): Infer | null {
+export function shareError(label: string, size: number, parts: number, key: string, word: string): Infer | null {
   if (size % parts === 0) return null;
   let best = parts;
   while (size % best) best--;
@@ -79,7 +84,7 @@ function shareError(label: string, size: number, parts: number, key: string, wor
 }
 
 /** Rotary positions turn numbers in pairs, so every look needs an even size. */
-function turning(label: string, t: Tensor, heads: number, looks: number, wanted: string): Infer {
+export function turning(label: string, t: Tensor, heads: number, looks: number, wanted: string): Infer {
   const d = last(t.shape);
   const bad = need(label, t, [2], wanted);
   if (bad) return bad;
@@ -160,12 +165,13 @@ export const LLM_DEFS: LayerDef[] = [
       { kind: "toggle", key: "rotary", label: "Rotary positions", help: "Turns each vector by an angle that depends on its place (RoPE), so order is known." },
       { kind: "toggle", key: "gate", label: "Gated", help: "Evens out queries and keys, and decides how much of each result passes. Used in Qwen3-Next." },
       { kind: "toggle", key: "level", label: "Even out queries and keys", help: "Normalizes both before they are compared, which keeps training steady. Used in Gemma 3." },
+      { kind: "toggle", key: "exclusive", label: "Only what others say", help: "Takes out the part of each answer that the step already knew itself. Costs no weights (Exclusive Self Attention)." },
       BEFORE,
       AFTER,
       TERNARY,
       SKIP,
     ],
-    defaults: { heads: 4, groups: 2, window: 0, rotary: true, gate: false, level: false, before: true, after: false, ternary: false, skip: true },
+    defaults: { heads: 4, groups: 2, window: 0, rotary: true, gate: false, level: false, exclusive: false, before: true, after: false, ternary: false, skip: true },
     infer: ([t], p) => {
       const d = t.shape[t.shape.length - 1];
       const bad = need("Rotary Attention", t, [2], wants) ?? headsError("Rotary Attention", d, n(p, "heads"));
@@ -483,7 +489,7 @@ export const LLM_DEFS: LayerDef[] = [
   },
 ];
 
-const rotary = (c: EmitContext) => `RotaryAttention(${last(c.ins[0].shape)}, ${c.p.heads}, groups=${c.p.groups}, rotary=${c.p.rotary ? "True" : "False"}, gate=${c.p.gate ? "True" : "False"}${c.p.window ? `, window=${c.p.window}` : ""}${c.p.level ? ", level=True" : ""}${extras(c.p)})`;
+const rotary = (c: EmitContext) => `RotaryAttention(${last(c.ins[0].shape)}, ${c.p.heads}, groups=${c.p.groups}, rotary=${c.p.rotary ? "True" : "False"}, gate=${c.p.gate ? "True" : "False"}${c.p.window ? `, window=${c.p.window}` : ""}${c.p.level ? ", level=True" : ""}${c.p.exclusive ? ", exclusive=True" : ""}${extras(c.p)})`;
 const bits = (c: EmitContext) => (c.p.ternary ? ["bits"] : []);
 const mamba = (c: EmitContext) => `Mamba(${last(c.ins[0].shape)}, expand=${c.p.expand}, state=${c.p.state}${c.p.both ? ", both=True" : ""})`;
 

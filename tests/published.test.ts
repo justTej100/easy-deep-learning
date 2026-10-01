@@ -156,11 +156,28 @@ describe("published weight counts", () => {
     const layer = big(4096, "GroupedAttention", { heads: 32, groups: 32, level: true, after: true, before: false }) + big(4096, "FeedForward", { inner: 11008, style: "swiglu", after: true, before: false });
     expect((32 * layer + 2 * 100_352 * 4096 + 4096) / 1e9).toBeCloseTo(7.3, 1);
   });
+  it("Ouro 1.4B", () => {
+    // Word tables for reading and writing, and the little layer that decides when to stop.
+    const body = big(2048, "LoopedTransformer", { layers: 24, heads: 16, inner: 5632 });
+    expect(body + 2 * 49_152 * 2048 + 2049).toBe(1_434_652_673);
+  });
+  it("Tiny Recursive Model", () => expect(big(512, "RecursiveReasoner", { heads: 8, inner: 1536 }) / 1e6).toBeCloseTo(6.8, 1));
+  it("ViT-5 B/16", () => {
+    const parts = 768 * 16 * 16 * 3 + 768 + 196 * 768 + 768; // patches, positions and the class token
+    const body = big(768, "PictureTransformer", { layers: 12, heads: 12, inner: 3072, registers: 4 });
+    expect((parts + body + 768 + 769_000) / 1e6).toBeCloseTo(86.5, 1);
+  });
   it("CLIP ViT-B/32", () => {
     const layers = (d: number) => 12 * big(d, "TransformerEncoder", { heads: d / 64, ff: 4 * d, layers: 1 });
     const see = 768 * 32 * 32 * 3 + 768 + 50 * 768 + 4 * 768 + layers(768) + 768 * 512;
     const read = 49_408 * 512 + 77 * 512 + 2 * 512 + layers(512) + 512 * 512;
     expect(see + read + big(512, "Match", {})).toBe(151_277_313);
+  });
+  it("one hyper-connection of DeepSeek-V4", () => {
+    const parts = (layers: number, mix: boolean) => big(4096, "HyperStreams", { layers, heads: 64, inner: 8, streams: 4, mix });
+    const plain = 4 * 4096 ** 2 + 3 * 4096 * 8 + 2 * 4096;
+    expect(parts(2, true) - parts(1, true) - plain).toBe(2 * (24 * 4 * 4096 + 27));
+    expect(parts(2, false) - parts(1, false) - plain).toBe(2 * (8 * 4 * 4096 + 10));
   });
   it("Mistral 7B", () => {
     const layer = big(4096, "GroupedAttention", { heads: 32, groups: 8 }) + big(4096, "FeedForward", { inner: 14336, style: "swiglu" });

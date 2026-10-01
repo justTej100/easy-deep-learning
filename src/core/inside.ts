@@ -16,6 +16,7 @@ const plus = (...lane: Array<string | Split>) => split("Add", lane, "");
 
 const DENSE_PART = plus("Normalize > Dense, 4× wider > GELU > Dense, back to size");
 const memory = (...between: string[]): Lane => [plus("Normalize > Make a question, a key and a value", ...between, "Read the answer from the memory")];
+const again = (p: Params) => optional(Number(p.writes) > 1, `Repeat for ${p.writes} facts`);
 const optional = (on: unknown, text: string) => (on ? [text] : []);
 
 /** The input can only be added back as it is when the size did not change. */
@@ -61,6 +62,34 @@ const INSIDE: Partial<Record<LayerType, Lane | ((p: Params, same: boolean) => La
   StateSpace: (p) => [plus(`Normalize > ${p.waves} fading waves per channel > GELU`, split("Multiply", "Dense", "Dense > Sigmoid"))],
   Hyena: [plus("Normalize > Dense, 3× wider > Glance at the last 3 steps > Split in three > Multiply two of them > Filter as long as the text > Multiply by the third > Dense")],
   ShortConv: (p) => [plus("Normalize", split("Multiply", [split("Multiply", "Dense", "Dense"), `Read the last ${p.kernel} steps`], "Dense"), "Dense")],
+  Canon: (p) => [plus(`Blend the last ${p.kernel} steps, channel by channel`)],
+  Mamba3: (p) => [plus("Normalize > Dense, wider", split("Multiply", `Compare what is read with what was written, by angle > Fade by distance, ${p.heads} speed${p.heads === 1 ? "" : "s"} > Add up the values, two neighbors at a time`, "SiLU"), "Dense, back to size")],
+  Engram: (p) => [split("Add", ["Look up the last 2 steps" + (Number(p.grams) > 2 ? ` to ${p.grams} steps` : "") + ` in ${(Number(p.grams) - 1) * Number(p.tables)} table${Number(p.grams) * Number(p.tables) === 2 ? "" : "s"}`, split("Multiply", "Dense", "Compare with the sequence > Sigmoid: does it fit?"), split("Add", "Normalize > Blend with a few earlier finds > SiLU", "")], "")],
+  CompressedAttention: (p) => [
+    plus("Normalize", split("Compare each question with all of them", `The last ${p.recent} steps as they are`, `One summary per ${p.block} steps${p.overlap ? ", with the block before it" : ""}`, "Nothing at all"), "Softmax: how much of each > Add up the values"),
+  ],
+  HyperStreams: (p) => [
+    `Copy into ${p.streams} streams`,
+    split("Add", "Blend the streams into one > Normalize > Attention or dense part > Write back to each stream", p.mix ? "Mix the streams, never making them larger" : ""),
+    `Repeat for ${2 * Number(p.layers)} parts`,
+    "Blend the streams into one",
+  ],
+  LoopedTransformer: (p) => [plus("Normalize > Look back, with rotary positions > Normalize again"), plus(`Normalize > Gated dense, ${p.inner} wide > Normalize again`), ...optional(Number(p.layers) > 1, `Repeat for ${p.layers} layers`), "Normalize", ...optional(Number(p.loops) > 1, `Start over with the same weights, ${p.loops} rounds`)],
+  RecursiveReasoner: (p) => [split("Add", "Input", "Answer", "Notes"), `Small network: write new notes > Repeat ${p.think} time${p.think === 1 ? "" : "s"}`, split("Add", "Answer", "Notes"), "Same small network: write a new answer", ...optional(Number(p.rounds) > 1, `Start over, ${p.rounds} rounds`)],
+  PictureTransformer: (p) => [
+    ...optional(Number(p.registers) > 0, `Add ${p.registers} spare tile${p.registers === 1 ? "" : "s"}`),
+    plus("Normalize > Make questions, keys and values > Normalize questions and keys > Turn them by row and column > Every tile looks at every tile", ...optional(p.quiet, "Volume dial per channel")),
+    plus(`Normalize > ${p.style === "gelu" ? `Dense, ${p.inner} wide > GELU > Dense, back to size` : `Gated dense, ${p.inner} wide`}`, ...optional(p.quiet, "Volume dial per channel")),
+    ...optional(Number(p.layers) > 1, `Repeat ${p.layers} times`),
+  ],
+  Unpatchify: "Dense, one number per pixel and color > Lay the squares out as a picture",
+  MambaVisionMixer: [plus("Normalize > Dense > Split the channels in half", split("Stack", "Blend with both neighbors > SiLU > Update the running state", "Blend with both neighbors > SiLU"), "Dense")],
+  AreaAttention: (p) => [
+    "1×1 filters, half the channels",
+    split("Stack", "", [plus(Number(p.areas) > 1 ? `Cut into ${p.areas} strips > Every spot looks at its strip` : "Every spot looks at every spot"), plus("1×1 filters, 2× wider and back"), "Do both again"]),
+    ...optional(Number(p.depth) > 1, `Keep adding, ${p.depth} rounds`),
+    "1×1 filters",
+  ],
   Match: [split("Compare", "Data > Scale to length 1", "Captions > Scale to length 1"), "Multiply by a learned sharpness"],
   PatchMerge: "Normalize > Join every 2×2 pixels",
   SwinBlock: (p) => [plus(p.grid ? `Normalize > Group ${p.window}×${p.window} pixels spread over the picture > Attention inside each group` : `Normalize > ${p.shift ? "Slide the picture half a window > " : ""}Cut into ${p.window}×${p.window} windows > Attention inside each window${p.shift ? " > Slide back" : ""}`), DENSE_PART],
@@ -85,6 +114,7 @@ const INSIDE: Partial<Record<LayerType, Lane | ((p: Params, same: boolean) => La
       ...optional(p.rotary, "Turn them by their position"),
       p.window ? `Compare with the last ${p.window} steps` : "Compare with all earlier steps",
       "Add up the values",
+      ...optional(p.exclusive, "Take out what the step said itself"),
       ...optional(p.gate, "Gate: how much to pass on"),
       ...optional(p.after, p.before ? "Normalize again" : "Normalize"),
     ),
@@ -93,8 +123,8 @@ const INSIDE: Partial<Record<LayerType, Lane | ((p: Params, same: boolean) => La
   DiffAttention: [plus("Normalize", split("Subtract", "First look back > Softmax", "Second look back > Softmax > Scale"), "Add up the values > Normalize")],
   Retention: [plus("Normalize", split("Multiply", "Compare with earlier steps > Fade by distance > Add up the values", "Dense > SiLU"), "Dense")],
   LinearAttention: memory("Add key and value to the memory"),
-  DeltaNet: memory("Look up what the memory says", "Write only the difference"),
-  GatedDeltaNet: memory("Fade the whole memory a little", "Write only the difference"),
+  DeltaNet: (p) => memory("Look up what the memory says", "Write only the difference", ...again(p)),
+  GatedDeltaNet: (p) => memory("Fade the whole memory a little", "Write only the difference", ...again(p)),
   KimiDelta: memory("Fade every channel at its own speed", "Write only the difference"),
   Mamba: (p) => {
     const read = "Glance at the last 4 steps > Choose what to write and forget > Update the running state";

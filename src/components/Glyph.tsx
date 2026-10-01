@@ -298,6 +298,14 @@ function BlockMark({ type, params, x, y, w, h }: { type: LayerType; params: Para
         </g>
       );
     }
+    case "AreaAttention": {
+      const strips = Math.min(6, Math.max(1, Number(params.areas)));
+      return (
+        <g>
+          {range(strips).map((i) => box(0.06, 0.06 + (i * 0.88) / strips, 0.88, 0.88 / strips - 0.05, i === Math.floor(strips / 2) ? "g-solid" : "g-line"))}
+        </g>
+      );
+    }
     default: // PatchMerge
       return <g>{[[0.12, 0.12], [0.5, 0.12], [0.12, 0.5], [0.5, 0.5]].map(([u, v]) => box(u + 0.04, v + 0.04, 0.3, 0.3))}<path className="g-line" d={`M${at(0.14, 0.14)} L${at(0.5, 0.5)} L${at(0.86, 0.14)} M${at(0.14, 0.86)} L${at(0.5, 0.5)} L${at(0.86, 0.86)}`} /></g>;
   }
@@ -413,6 +421,7 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
     case "ConvMixerBlock":
     case "PoolFormerBlock":
     case "AttentionCSP":
+    case "AreaAttention":
     case "SwinBlock":
     case "PatchMerge":
       return <Sheets shape={out.shape}>{(box) => <BlockMark type={type} params={params} {...box} />}</Sheets>;
@@ -491,6 +500,111 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
         <g>
           {[[-26, 1.5, 13], [2, 3, 11], [28, 5, 9]].map(([y, waves, tall]) => (
             <path key={y} className="g-line g-thick" d={`M${range(45).map((i) => `${CX - 44 + i * 2} ${(CY + y - Math.cos((i / 44) * waves * 2 * Math.PI) * tall * Math.exp(-i / 18)).toFixed(1)}`).join(" L")}`} />
+          ))}
+        </g>
+      );
+    case "Canon":
+      // Every step leans on the few before it.
+      return (
+        <g>
+          {range(7).map((i) => <rect key={i} className={i > 2 && i < 7 ? "g-solid" : "g-hollow"} opacity={[1, 1, 1, 0.3, 0.5, 0.7, 1][i]} x={CX - 46 + i * 13.4} y={CY - 6} width={10.5} height={36} rx={2} />)}
+          {range(3).map((i) => <path key={i} className="g-line" d={`M${CX - 0.5 + i * 13.4} ${CY - 10} Q${CX + 19.5 + i * 6.7} ${CY - 34 + i * 7} ${CX + 39.5} ${CY - 10}`} />)}
+        </g>
+      );
+    case "Mamba3":
+      // The state is a clock hand that turns from step to step.
+      return (
+        <g>
+          {range(4).map((i) => {
+            const [x, turn] = [24 + i * 27, (i * Math.PI) / 3 - Math.PI / 2];
+            return (
+              <g key={i}>
+                <rect className="g-hollow" x={x - 9} y={CY + 20} width={18} height={14} rx={2} />
+                <path className="g-line" d={`M${x} ${CY + 18} V${CY + 4}`} />
+                <circle className="g-sheet" cx={x} cy={CY - 8} r={11} />
+                <path className="g-line g-thick" d={`M${x} ${CY - 8} L${(x + 8 * Math.cos(turn)).toFixed(1)} ${(CY - 8 + 8 * Math.sin(turn)).toFixed(1)}`} />
+                {i < 3 && <path className="g-line" d={`M${x + 12} ${CY - 8} h3`} />}
+              </g>
+            );
+          })}
+        </g>
+      );
+    case "Engram":
+      // The last letters point at one row of a table.
+      return (
+        <g>
+          {range(3).map((i) => <rect key={i} className={i ? "g-solid" : "g-hollow"} x={CX - 50 + i * 12} y={CY - 6} width={9.5} height={13} rx={2} />)}
+          <path className="g-line g-thick" d={`M${CX - 12} ${CY} C${CX - 2} ${CY} ${CX - 6} ${CY + 12} ${CX + 6} ${CY + 12}`} />
+          {range(6).map((i) => <rect key={i} className={i === 4 ? "g-solid" : "g-hollow"} x={CX + 9} y={CY - 41 + i * 12} width={40} height={9.5} rx={2} />)}
+        </g>
+      );
+    case "CompressedAttention":
+      // Old steps are bundled, the latest ones stay whole.
+      return (
+        <g>
+          {range(3).map((i) => <rect key={i} className="g-solid" x={CX - 50 + i * 18} y={CY - 4} width={14} height={34} rx={2.5} />)}
+          {range(4).map((i) => <rect key={i} className="g-hollow" x={CX + 6 + i * 11.5} y={CY - 4} width={8.5} height={34} rx={2} />)}
+          {[CX - 43, CX - 25, CX - 7, CX + 10, CX + 22].map((x, i) => <path key={i} className="g-line" d={`M${CX + 45} ${CY - 8} Q${(CX + 45 + x) / 2} ${CY - 44 + i * 6} ${x} ${CY - 8}`} />)}
+        </g>
+      );
+    case "HyperStreams": {
+      const lanes = Math.min(6, Number(params.streams));
+      const y = (i: number) => CY - 30 + (i * 60) / Math.max(1, lanes - 1);
+      return (
+        <g>
+          {range(lanes).map((i) => <path key={i} className="g-line" d={params.mix ? `M${CX - 50} ${y(i)} H${CX - 26} C${CX - 10} ${y(i)} ${CX - 14} ${y((i + 1) % lanes)} ${CX + 2} ${y((i + 1) % lanes)} H${CX + 50}` : `M${CX - 50} ${y(i)} H${CX + 50}`} />)}
+          <rect className="g-solid" x={CX + 12} y={CY - 38} width={16} height={76} rx={4} />
+        </g>
+      );
+    }
+    case "LoopedTransformer":
+      return (
+        <g>
+          {range(Math.min(4, Number(params.layers))).map((i, _, all) => <rect key={i} className="g-sheet" x={CX - 24} y={CY - (all.length * 13) / 2 + i * 13} width={48} height={10} rx={3} />)}
+          <path className="g-line g-thick" d={`M${CX - 32} ${CY + 24} A40 40 0 1 1 ${CX + 32} ${CY + 24}`} />
+          <path className="g-line g-thick" d={`M${CX + 38} ${CY + 17} l-6 7 l-7.5 -5`} />
+          {range(Math.min(8, Number(params.loops))).map((i, _, all) => <circle key={i} className="g-dot" cx={CX + (i - (all.length - 1) / 2) * 9} cy={CY + 44} r={2.6} />)}
+        </g>
+      );
+    case "RecursiveReasoner":
+      // Two sheets, passed back and forth.
+      return (
+        <g>
+          <rect className="g-sheet" x={CX - 46} y={CY - 24} width={34} height={46} rx={4} />
+          <path className="g-line" d={`M${CX - 40} ${CY - 14} h22 m-22 9 h16 m-16 9 h20 m-20 9 h11`} />
+          <rect className="g-solid" x={CX + 12} y={CY - 24} width={34} height={46} rx={4} />
+          <path className="g-line g-thick" d={`M${CX - 28} ${CY - 29} Q${CX} ${CY - 48} ${CX + 28} ${CY - 30} m-7.5 -3 l7.5 3 l-2 -8 M${CX + 28} ${CY + 28} Q${CX} ${CY + 47} ${CX - 28} ${CY + 28} m7.5 3 l-7.5 -3 l2 8`} />
+        </g>
+      );
+    case "PictureTransformer": {
+      const spare = Math.min(4, Number(params.registers));
+      return (
+        <g>
+          {range(16).map((i) => <rect key={i} className={i === 5 ? "g-solid" : "g-sheet"} x={CX - 44 + (i % 4) * 16} y={CY - 32 + Math.floor(i / 4) * 16} width={13} height={13} rx={2} />)}
+          <path className="g-line" d={[0, 3, 10, 12, 15].map((i) => `M${CX - 21.5} ${CY - 9.5} L${CX - 37.5 + (i % 4) * 16} ${CY - 25.5 + Math.floor(i / 4) * 16}`).join(" ")} />
+          {range(spare).map((i) => <rect key={i} className="g-hollow" x={CX + 30} y={CY - 32 + i * 16} width={13} height={13} rx={2} />)}
+        </g>
+      );
+    }
+    case "Unpatchify":
+      return (
+        <g>
+          {range(5).map((i) => <rect key={i} className="g-sheet" x={10 + i * 9} y={CY - 24} width={7} height={48} rx={1.5} />)}
+          <path className="g-line" d={`M59 ${CY} H70 m-4 -4 l4 4 l-4 4`} />
+          {range(9).map((i) => <rect key={i} className="g-sheet" x={78 + (i % 3) * 14} y={CY - 20 + Math.floor(i / 3) * 14} width={11.5} height={11.5} rx={1.5} />)}
+        </g>
+      );
+    case "MambaVisionMixer":
+      // One half is handed along, the other looks at both neighbors.
+      return (
+        <g>
+          {range(4).map((i) => (
+            <g key={i}>
+              <circle className="g-solid" cx={24 + i * 27} cy={CY - 16} r={8} />
+              {i < 3 && <path className="g-line g-thick" d={`M${34 + i * 27} ${CY - 16} h7 m-3 -3 l3 3 l-3 3`} />}
+              <rect className="g-hollow" x={16 + i * 27} y={CY + 10} width={16} height={16} rx={2} />
+              {i < 3 && <path className="g-line" d={`M${34 + i * 27} ${CY + 18} h7`} />}
+            </g>
           ))}
         </g>
       );

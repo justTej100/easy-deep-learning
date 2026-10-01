@@ -29,10 +29,10 @@ def rotate(x):
 class RotaryAttention(nn.Module):
     """Causal attention with rotary positions, where several heads share one key and value."""
 
-    def __init__(self, width, heads, groups, rotary, gate, window=0, level=False, after=False, dense=nn.Linear, before=True):
+    def __init__(self, width, heads, groups, rotary, gate, window=0, level=False, after=False, dense=nn.Linear, before=True, exclusive=False):
         super().__init__()
         size = width // heads
-        self.heads, self.groups, self.rotary, self.window = heads, groups, rotary, window
+        self.heads, self.groups, self.rotary, self.window, self.exclusive = heads, groups, rotary, window, exclusive
         self.norm = nn.RMSNorm(width, eps=1e-6) if before else nn.Identity()
         self.query = dense(width, width, bias=False)
         self.history = dense(width, 2 * groups * size, bias=False)
@@ -55,6 +55,9 @@ class RotaryAttention(nn.Module):
         if self.window:  # only the last few steps, never a later one
             near = torch.ones(steps, steps, dtype=torch.bool, device=x.device).tril().triu(1 - self.window)
         found = nn.functional.scaled_dot_product_attention(q, k, v, attn_mask=near, is_causal=near is None)
+        if self.exclusive:  # take out what the step already said itself
+            own = nn.functional.normalize(v, dim=-1)
+            found = found - (found * own).sum(dim=-1, keepdim=True) * own
         found = found.transpose(1, 2).reshape(batch, steps, width)
         return self.after(self.out(found if self.gate is None else found * self.gate(x).sigmoid()))`,
   bits: `
@@ -325,47 +328,54 @@ class MemoryAttention(nn.Module):
     "linear" adds every fact, "delta" replaces the old fact, "gated" also fades
     the memory, and "kimi" fades every channel at its own speed. Steps are handled
     in chunks: exact attention inside a chunk, the memory for everything before it.
+    With several writes, every step corrects more than one fact (DeltaProduct).
     """
 
-    def __init__(self, width, heads, rule, chunk=16):
+    def __init__(self, width, heads, rule, chunk=16, writes=1):
         super().__init__()
-        self.heads, self.rule, self.chunk = heads, rule, chunk
+        self.heads, self.rule, self.chunk, self.writes = heads, rule, chunk, writes
+        wide = (1 + 2 * writes) * width
         self.norm = nn.RMSNorm(width, eps=1e-6)
-        self.qkv = nn.Linear(width, 3 * width, bias=False)
+        self.qkv = nn.Linear(width, wide, bias=False)
         self.out = nn.Linear(width, width, bias=False)
         if rule != "linear":
-            self.write = nn.Linear(width, heads)
+            self.write = nn.Linear(width, heads * writes)
         if rule in ("gated", "kimi"):
             self.keep = nn.Linear(width, heads if rule == "gated" else width)
             nn.init.constant_(self.keep.bias, 4.0)  # start by remembering nearly everything
-            self.recent = nn.Conv1d(3 * width, 3 * width, 4, padding=3, groups=3 * width, bias=False)  # a glance at the last few steps
+            self.recent = nn.Conv1d(wide, wide, 4, padding=3, groups=wide, bias=False)  # a glance at the last few steps
             self.level = nn.RMSNorm(width // heads, eps=1e-6)
             self.gate = nn.Linear(width, width, bias=False)
 
     def forward(self, x):
         batch, steps, width = x.shape
 
-        def split(t):
-            return t.view(batch, steps, self.heads, -1).transpose(1, 2)
+        def split(t, times=1):
+            return t.reshape(batch, steps * times, self.heads, -1).transpose(1, 2)
 
         x = self.norm(x)
         qkv = self.qkv(x)
         if self.rule in ("gated", "kimi"):
             qkv = self.recent(qkv.transpose(1, 2))[..., :steps].transpose(1, 2)
-        q, k, v = map(split, qkv.chunk(3, dim=-1))
+        q, k, v = qkv.split([width, self.writes * width, self.writes * width], dim=-1)
+        q, k, v = split(q), split(k, self.writes), split(v, self.writes)
         write = fade = None
         if self.rule == "linear":
             q, k = nn.functional.elu(q) + 1, nn.functional.elu(k) + 1
             v = torch.cat([v, torch.ones_like(v[..., :1])], dim=-1)  # an extra column of ones counts what was added
         else:
             q, k = (nn.functional.normalize(nn.functional.silu(t), dim=-1) for t in (q, k))
-            write = split(self.write(x).sigmoid())  # how strongly to write each fact
+            write = split(self.write(x).sigmoid(), self.writes)  # how strongly to write each fact
         if self.rule in ("gated", "kimi"):
             fade = split(nn.functional.logsigmoid(self.keep(x)).clamp(min=-3))  # log of how much to keep
+        if self.writes > 1:  # treat the facts of a step as small steps; read after the last one
+            write, q = 2 * write, q.repeat_interleave(self.writes, dim=2)  # up to 2 can also turn a fact around
+            if fade is not None:  # fade only once per step
+                fade = torch.stack([fade] + [torch.zeros_like(fade)] * (self.writes - 1), dim=3).flatten(2, 3)
 
         memory = q.new_zeros(batch, self.heads, q.shape[-1], v.shape[-1])
         answers = []
-        for start in range(0, steps, self.chunk):
+        for start in range(0, q.shape[2], self.chunk):
             now = slice(start, start + self.chunk)
             ask, look, store, new = q[:, :, now], k[:, :, now], k[:, :, now], v[:, :, now]
             if fade is not None:
@@ -381,7 +391,7 @@ class MemoryAttention(nn.Module):
             memory = memory + store.transpose(-1, -2) @ new
             if fade is not None:
                 memory = memory * faded[:, :, -1:].transpose(-1, -2).exp()
-        found = torch.cat(answers, dim=2)
+        found = torch.cat(answers, dim=2)[:, :, self.writes - 1 :: self.writes]
         if self.rule == "linear":
             found = found[..., :-1] / (found[..., -1:] + 1e-6)  # turn the sum into an average
         if fade is not None:
@@ -507,7 +517,7 @@ def rotate(x):
     a, b = x[..., 0::2], x[..., 1::2]
     return ops.reshape(ops.stack([a * cos - b * sin, a * sin + b * cos], axis=-1), (-1, heads, steps, size))`,
   rotary: `
-def rotary_attention(width, heads, groups, rotary, gate, window=0, level=False, after=False, dense=layers.Dense, before=True):
+def rotary_attention(width, heads, groups, rotary, gate, window=0, level=False, after=False, dense=layers.Dense, before=True, exclusive=False):
     """Causal attention with rotary positions, where several heads share one key and value."""
     size = width // heads
 
@@ -529,7 +539,11 @@ def rotary_attention(width, heads, groups, rotary, gate, window=0, level=False, 
         scores = scores - 1e9 * ops.triu(ops.ones((steps, steps)), k=1)  # hide later steps
         if window:  # and those too far back
             scores = scores - 1e9 * ops.tril(ops.ones((steps, steps)), k=-window)
-        found = ops.reshape(ops.transpose(ops.matmul(ops.softmax(scores), v), (0, 2, 1, 3)), (-1, steps, width))
+        found = ops.matmul(ops.softmax(scores), v)
+        if exclusive:  # take out what the step already said itself
+            own = ops.normalize(v, axis=-1)
+            found = found - ops.sum(found * own, axis=-1, keepdims=True) * own
+        found = ops.reshape(ops.transpose(found, (0, 2, 1, 3)), (-1, steps, width))
         if gate:
             found = found * layers.Dense(width, activation="sigmoid", use_bias=False)(x)
         found = dense(width, use_bias=False)(found)
@@ -876,12 +890,13 @@ def channel_mix(width, inner):
 
     return apply`,
   memory: `
-def memory_attention(width, heads, rule, chunk=16):
+def memory_attention(width, heads, rule, chunk=16, writes=1):
     """Attention that reads from a fixed-size memory instead of the whole history.
 
     "linear" adds every fact, "delta" replaces the old fact, "gated" also fades
     the memory, and "kimi" fades every channel at its own speed. Steps are handled
     in chunks: exact attention inside a chunk, the memory for everything before it.
+    With several writes, every step corrects more than one fact (DeltaProduct).
     """
 
     def turn(t):
@@ -890,28 +905,34 @@ def memory_attention(width, heads, rule, chunk=16):
     def apply(x):
         steps = x.shape[1]
 
-        def split(t):
-            return ops.transpose(ops.reshape(t, (-1, steps, heads, t.shape[-1] // heads)), (0, 2, 1, 3))
+        def split(t, times=1):
+            return ops.transpose(ops.reshape(t, (-1, steps * times, heads, t.shape[-1] // times // heads)), (0, 2, 1, 3))
 
         x = layers.RMSNormalization(epsilon=1e-6)(x)
-        qkv = layers.Dense(3 * width, use_bias=False)(x)
+        qkv = layers.Dense((1 + 2 * writes) * width, use_bias=False)(x)
         if rule in ("gated", "kimi"):  # a glance at the last few steps
             qkv = layers.DepthwiseConv1D(4, use_bias=False)(layers.ZeroPadding1D((3, 0))(qkv))
-        q, k, v = map(split, ops.split(qkv, 3, axis=-1))
+        q, k, v = ops.split(qkv, [width, (1 + writes) * width], axis=-1)
+        q, k, v = split(q), split(k, writes), split(v, writes)
         write = fade = memory = None
         if rule == "linear":
             q, k = ops.elu(q) + 1, ops.elu(k) + 1
             v = ops.concatenate([v, ops.ones_like(v[..., :1])], axis=-1)  # an extra column of ones counts what was added
         else:
             q, k = ops.normalize(ops.silu(q), axis=-1), ops.normalize(ops.silu(k), axis=-1)
-            write = split(layers.Dense(heads, activation="sigmoid")(x))  # how strongly to write each fact
+            write = split(layers.Dense(heads * writes, activation="sigmoid")(x), writes)  # how strongly to write each fact
         if rule in ("gated", "kimi"):  # start by remembering nearly everything
             keep = layers.Dense(heads if rule == "gated" else width, bias_initializer=keras.initializers.Constant(4.0))(x)
             fade = split(ops.maximum(ops.log_sigmoid(keep), -3.0))  # log of how much to keep
+        if writes > 1:  # treat the facts of a step as small steps; read after the last one
+            write, q = 2 * write, ops.repeat(q, writes, axis=2)  # up to 2 can also turn a fact around
+            if fade is not None:  # fade only once per step
+                fade = ops.stack([fade] + [ops.zeros_like(fade)] * (writes - 1), axis=3)
+                fade = ops.reshape(fade, (-1, heads, steps * writes, fade.shape[-1]))
 
         answers = []
-        for start in range(0, steps, chunk):
-            stop = min(start + chunk, steps)
+        for start in range(0, steps * writes, chunk):
+            stop = min(start + chunk, steps * writes)
             ask, look, new = q[:, :, start:stop], k[:, :, start:stop], v[:, :, start:stop]
             store = look
             if fade is not None:
@@ -929,7 +950,7 @@ def memory_attention(width, heads, rule, chunk=16):
             memory = added if memory is None else memory + added
             if fade is not None:
                 memory = memory * ops.exp(turn(faded[:, :, -1:]))
-        found = ops.concatenate(answers, axis=2)
+        found = ops.concatenate(answers, axis=2)[:, :, writes - 1 :: writes]
         if rule == "linear":
             found = found[..., :-1] / (found[..., -1:] + 1e-6)  # turn the sum into an average
         if fade is not None:
