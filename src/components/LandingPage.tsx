@@ -1,15 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { analyze } from "@/core/graph";
 import { shareHash } from "@/core/project";
 import { RECIPE_WORDS, buildChain, parseRecipe } from "@/core/recipe";
 import { NetworkSketch } from "./NetworkSketch";
-import { ThemeToggle } from "./ThemeToggle";
+import { SiteHeader } from "./SiteHeader";
 
-export function LandingPage() {
+export function LandingPage({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [text, setText] = useState("conv 16 > relu > pool > conv 32 > relu > pool > dense 64 > relu");
   const recipe = useMemo(() => parseRecipe(text), [text]);
@@ -19,15 +18,11 @@ export function LandingPage() {
 
   return (
     <div className="landing">
-      <header className="landing-top">
-        <span className="brand">easy deep learning</span>
-        <div className="row push">
-          <ThemeToggle />
-          <Link href="/builder" className="btn">
-            Open the builder
-          </Link>
-        </div>
-      </header>
+      <SiteHeader>
+        <a href="#architectures" className="btn wide-only">
+          Famous networks
+        </a>
+      </SiteHeader>
 
       <main>
         <section className="hero">
@@ -51,6 +46,8 @@ export function LandingPage() {
             <span>Try {RECIPE_WORDS.slice(0, 8).join(", ")}</span>
           </div>
         </section>
+
+        {children}
 
         <section className="points">
           <div>
