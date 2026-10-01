@@ -15,7 +15,7 @@ function FlowNodeView({ data, selected }: NodeProps<LayerFlowNode>) {
   const state = [selected && "is-selected", broken && "is-broken", !info.used && "is-loose", info.waiting && "is-waiting", walking && "is-walking"].filter(Boolean).join(" ");
   return (
     <div className={`layer ${state}`} data-kind={def.category} style={{ width: w }}>
-      {node.type !== "Input" && <Handle type="target" position={Position.Left} style={{ top: anchor }} />}
+      {node.type !== "Input" && !LAYERS[node.type].source && <Handle type="target" position={Position.Left} style={{ top: anchor }} />}
       <svg className="glyph" width={w} height={anchor * 2} viewBox={`0 0 ${w} ${anchor * 2}`} aria-hidden>
         <Glyph type={node.type} params={node.params} ins={info.ins} out={info.out} classNames={classNames} />
       </svg>

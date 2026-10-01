@@ -91,6 +91,8 @@ word("pool maxpool maxpool2d", "MaxPool2d", ["size"]);
 word("avgpool avgpool2d averagepool", "AvgPool2d", ["size"]);
 word("globalavg globalpool globalavgpool gap average", "GlobalAvgPool");
 word("globalmax globalmaxpool", "GlobalMaxPool");
+word("match", "Match");
+word("laststep", "LastStep");
 word("flatten", "Flatten");
 word("reshape", "Reshape", ["channels", "height", "width"]);
 word("dense linear fc", "Linear", ["units"]);
@@ -135,7 +137,7 @@ word("batchnorm bn norm batchnorm1d batchnorm2d", "BatchNorm");
 word("layernorm ln", "LayerNorm");
 word("loop", "LoopBlock", ["repeats"]);
 
-export const RECIPE_WORDS = ["conv", "pool", "dense", "relu", "dropout", "batchnorm", "globalavg", "globalmax", "flatten", "lstm", "gru", "attention", "transformer", "gpt", "patches", "convblock", "csp", "sppf", "upsample", "depthwise", "residual", "inverted", "mbconv", "inception", "denseblock", "convnext", "swin", "upconv", "mixer", "resnext", "fire", "xception", "shuffle", "convmixer", "poolformer", "regnet", "cbam", "ghost", "repvgg", "focal", "naf", "star", "pixelshuffle", "highway", "kan", "gmlp", "fourier", "wavenet", "tcn", "s4d", "hyena", "shortconv", "rotary", "mamba", "mamba2", "rwkv", "channelmix", "retention", "griffin", "xlstm", "diffattention", "causalattention", "linearattention", "deltanet", "gateddelta", "kda", "mla", "ffn", "swiglu", "moe", "loop"];
+export const RECIPE_WORDS = ["conv", "pool", "dense", "relu", "dropout", "batchnorm", "globalavg", "globalmax", "laststep", "flatten", "lstm", "gru", "attention", "transformer", "gpt", "patches", "convblock", "csp", "sppf", "upsample", "depthwise", "residual", "inverted", "mbconv", "inception", "denseblock", "convnext", "swin", "upconv", "mixer", "resnext", "fire", "xception", "shuffle", "convmixer", "poolformer", "regnet", "cbam", "ghost", "repvgg", "focal", "naf", "star", "pixelshuffle", "highway", "kan", "gmlp", "fourier", "wavenet", "tcn", "s4d", "hyena", "shortconv", "rotary", "mamba", "mamba2", "rwkv", "channelmix", "retention", "griffin", "xlstm", "diffattention", "causalattention", "linearattention", "deltanet", "gateddelta", "kda", "mla", "ffn", "swiglu", "moe", "loop"];
 
 export type Recipe = { layers: Array<{ type: LayerType; params: Params }>; unknown: string[]; goal: "classify" | "rebuild" };
 

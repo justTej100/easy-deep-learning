@@ -163,6 +163,33 @@ class ShortConv(nn.Module):
         before, after, y = self.split(self.norm(x)).chunk(3, dim=-1)
         y = self.recent((before * y).transpose(1, 2))[..., : x.shape[1]].transpose(1, 2)
         return x + self.out(after * y)`,
+  captions: `
+def spell(text, steps):
+    """Letters as numbers from 1 to 95, with empty steps (0) in front so every caption ends at the last step."""
+    ids = [min(max(ord(letter) - 31, 1), 95) for letter in text.lower()][-steps:]
+    return [0] * (steps - len(ids)) + ids
+
+
+class Captions(nn.Module):
+    """One caption per class. They are not saved with the weights, so you can name other classes later."""
+
+    def __init__(self, names, pattern, steps):
+        super().__init__()
+        self.register_buffer("letters", torch.tensor([spell(pattern.format(name), steps) for name in names]), persistent=False)
+
+    def forward(self, x):
+        return self.letters  # the same for every x`,
+  match: `
+class Match(nn.Module):
+    """Score everything against every caption by the angle between the two, as in CLIP."""
+
+    def __init__(self):
+        super().__init__()
+        self.sharpness = nn.Parameter(torch.tensor(2.6593))  # learned: how much a small difference counts
+
+    def forward(self, seen, captions):
+        seen, captions = nn.functional.normalize(seen, dim=-1), nn.functional.normalize(captions, dim=-1)
+        return self.sharpness.exp().clamp(max=100) * seen @ captions.T`,
 };
 
 export const MIXING_KERAS: Record<string, string> = {
@@ -376,4 +403,36 @@ def short_conv(width, kernel):
         return x + layers.Dense(width, use_bias=False)(after * y)
 
     return apply`,
+  captions: `
+def spell(text, steps):
+    """Letters as numbers from 1 to 95, with empty steps (0) in front so every caption ends at the last step."""
+    ids = [min(max(ord(letter) - 31, 1), 95) for letter in text.lower()][-steps:]
+    return [0] * (steps - len(ids)) + ids
+
+
+@keras.saving.register_keras_serializable()
+class Captions(layers.Layer):
+    """One caption per class, the same for every input."""
+
+    def __init__(self, names, pattern, steps, **kwargs):
+        super().__init__(**kwargs)
+        self.names, self.pattern, self.steps = list(names), pattern, steps
+        self.letters = np.array([spell(pattern.format(name), steps) for name in names], dtype="int32")
+
+    def call(self, x):
+        return ops.convert_to_tensor(self.letters)
+
+    def get_config(self):
+        return {**super().get_config(), "names": self.names, "pattern": self.pattern, "steps": self.steps}`,
+  match: `
+@keras.saving.register_keras_serializable()
+class Match(layers.Layer):
+    """Score everything against every caption by the angle between the two, as in CLIP."""
+
+    def build(self, *shapes):
+        self.sharpness = self.add_weight(shape=(), initializer=keras.initializers.Constant(2.6593))  # how much a small difference counts
+
+    def call(self, seen, captions):
+        seen, captions = ops.normalize(seen, axis=-1), ops.normalize(captions, axis=-1)
+        return ops.minimum(ops.exp(self.sharpness), 100.0) * ops.matmul(seen, ops.transpose(captions))`,
 };

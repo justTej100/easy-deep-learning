@@ -19,6 +19,10 @@
     "score": 1.0,
     "cost": 7.0
   },
+  "clip": {
+    "score": 0.359,
+    "cost": 4.02
+  },
   "clothing_cnn": {
     "score": 1.0,
     "cost": 0.22
@@ -309,7 +313,7 @@
   },
   "vit": {
     "score": 0.379,
-    "cost": 1.03
+    "cost": 1.07
   },
   "wave_gru": {
     "score": 0.989,

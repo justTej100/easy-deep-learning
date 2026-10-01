@@ -90,11 +90,16 @@ export function analyze(p: Pick<Project, "nodes" | "edges" | "data">): Analysis 
       used: used.has(id),
       depth: Math.max(-1, ...upstreamInfo.map((i) => i?.depth ?? -1)) + 1,
     };
-    if (node.type !== "Input" && sources.length === 0) {
+    const captions = item.ins.some((t) => t.captions);
+    if (node.type !== "Input" && !def.source && sources.length === 0) {
       item.error = node.type === "Output" ? "Nothing reaches the output yet. Connect a layer to it." : "Nothing is connected to this layer.";
     } else if (upstreamInfo.some((i) => !i?.out)) {
       item.error = "Waiting for an earlier layer to be fixed.";
       item.waiting = true;
+    } else if (captions && !def.meets && item.ins.some((t) => !t.captions)) {
+      item.error = `${def.label} would mix the data with the captions. Only a Match layer can bring them together.`;
+    } else if (captions && node.type === "Output") {
+      item.error = "This branch only reads the captions. Bring it together with the data in a Match layer first.";
     } else {
       const result = def.infer(item.ins, node.params, ctx);
       if ("error" in result) {
@@ -104,7 +109,7 @@ export function analyze(p: Pick<Project, "nodes" | "edges" | "data">): Analysis 
         item.error = `${def.label} can see the letters it is supposed to guess.`;
         item.fix = def.peekFix ?? { kind: "remove", label: "Remove this layer" };
       } else {
-        item.out = result.out;
+        item.out = def.source || (captions && !def.meets) ? { ...result.out, captions: true } : result.out;
         item.params = def.params(item.ins, node.params, ctx);
       }
     }
@@ -148,8 +153,12 @@ const uniqueEdges = (edges: NetEdge[]) => [...new Map(edges.map((e) => [e.id, e]
 
 const tidyIfAuto = (p: Project) => (p.autoLayout ? layout(p) : p);
 
+/** A layer that starts its own stream waits below the others until something is connected to it. */
+const addLoose = (p: Project, node: NetNode): Project => tidyIfAuto({ ...p, nodes: [...p.nodes, { ...node, y: Math.max(...p.nodes.map((n) => n.y)) + PITCH }] });
+
 /** Put a layer in the middle of a connection. */
 export function insertOnEdge(p: Project, edgeId: string, node: NetNode): Project {
+  if (LAYERS[node.type].source) return addLoose(p, node);
   const edge = p.edges.find((e) => e.id === edgeId);
   if (!edge) return p;
   const a = p.nodes.find((n) => n.id === edge.source)!;
@@ -162,6 +171,7 @@ export function insertOnEdge(p: Project, edgeId: string, node: NetNode): Project
 
 /** Add a layer right after another one; whatever followed now follows the new layer. */
 export function insertAfter(p: Project, afterId: string | null, node: NetNode): Project {
+  if (LAYERS[node.type].source) return addLoose(p, node);
   const output = p.nodes.find((n) => n.type === "Output");
   let after = p.nodes.find((n) => n.id === afterId);
   if (!after || after.type === "Output") {
@@ -213,7 +223,7 @@ export function canConnect(p: Graph, source: string | null, target: string | nul
   if (!source || !target || source === target) return false;
   const a = p.nodes.find((n) => n.id === source);
   const b = p.nodes.find((n) => n.id === target);
-  if (!a || !b || a.type === "Output" || b.type === "Input") return false;
+  if (!a || !b || a.type === "Output" || b.type === "Input" || LAYERS[b.type].source) return false;
   return !downstream(p, target).has(source);
 }
 
@@ -232,6 +242,15 @@ export function setParams(p: Project, id: string, params: Params): Project {
 export function applyFix(p: Project, id: string, fix: Fix): Project {
   if (fix.kind === "set") return setParams(p, id, { [fix.key]: fix.value });
   if (fix.kind === "remove") return removeNodes(p, [id]);
+  if (fix.kind === "input") {
+    const input = p.nodes.find((n) => n.type === "Input");
+    return input ? connect(p, input.id, id) : p;
+  }
+  if (fix.kind === "captions") {
+    const tower = [makeNode("Captions"), makeNode("Embedding", { dim: 64 }), makeNode("LearnedPosition"), makeNode("TransformerDecoder", { heads: 4, ff: 256, layers: 1 }), makeNode("LastStep"), makeNode("Linear", { units: fix.size })];
+    const ids = [...tower.map((n) => n.id), id];
+    return tidyIfAuto({ ...p, nodes: [...p.nodes, ...tower], edges: [...p.edges, ...ids.slice(1).map((t, i) => makeEdge(ids[i], t))] });
+  }
   if (fix.kind === "swap") {
     return { ...p, nodes: p.nodes.map((n) => (n.id === id ? { ...n, type: fix.type, params: cleanParams(fix.type, { ...LAYERS[fix.type].defaults, ...n.params }) } : n)) };
   }
@@ -261,6 +280,7 @@ export function branchCandidates(p: Project, a: Analysis, id: string): string[] 
   return a.order.filter((other) => {
     const out = a.info.get(other)?.out;
     if (!out || have.has(other) || later.has(other)) return false;
+    if (!LAYERS[node.type].meets && ins.some((t) => Boolean(t.captions) !== Boolean(out.captions))) return false;
     return ins.length === 0 || "out" in LAYERS[node.type].infer([...ins, out], node.params, ctx);
   });
 }

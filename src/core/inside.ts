@@ -61,6 +61,7 @@ const INSIDE: Partial<Record<LayerType, Lane | ((p: Params, same: boolean) => La
   StateSpace: (p) => [plus(`Normalize > ${p.waves} fading waves per channel > GELU`, split("Multiply", "Dense", "Dense > Sigmoid"))],
   Hyena: [plus("Normalize > Dense, 3× wider > Glance at the last 3 steps > Split in three > Multiply two of them > Filter as long as the text > Multiply by the third > Dense")],
   ShortConv: (p) => [plus("Normalize", split("Multiply", [split("Multiply", "Dense", "Dense"), `Read the last ${p.kernel} steps`], "Dense"), "Dense")],
+  Match: [split("Compare", "Data > Scale to length 1", "Captions > Scale to length 1"), "Multiply by a learned sharpness"],
   PatchMerge: "Normalize > Join every 2×2 pixels",
   SwinBlock: (p) => [plus(p.grid ? `Normalize > Group ${p.window}×${p.window} pixels spread over the picture > Attention inside each group` : `Normalize > ${p.shift ? "Slide the picture half a window > " : ""}Cut into ${p.window}×${p.window} windows > Attention inside each window${p.shift ? " > Slide back" : ""}`), DENSE_PART],
   FireModule: ["1×1 filters, very few > ReLU", split("Stack", "1×1 filters", "3×3 filters"), "ReLU"],

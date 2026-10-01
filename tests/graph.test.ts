@@ -220,3 +220,36 @@ describe("spreadsheets", () => {
     expect(() => describeTable(t, "note")).toThrow(/different values/);
   });
 });
+
+describe("networks with two inputs", () => {
+  const seen = () => build("conv 4 s2 > relu > globalavg > dense 16 > match");
+  it("offers to add the captions a Match layer needs", () => {
+    const p = insertAfter(build("conv 4 s2 > relu > globalavg > dense 16"), null, makeNode("Match"));
+    expect(analyze(p).problem?.message).toContain("captions");
+    const fixed = autoFix(p);
+    expect(analyze(fixed).problem).toBeNull();
+    expect(types(fixed)).toContain("Captions");
+    expect(analyze(fixed).info.get("output")!.out!.shape).toEqual([10]);
+    expect(analyze(fixed).info.get("output")!.params).toBe(0);
+  });
+  it("survives sharing", () => {
+    const p = autoFix(seen());
+    const back = readHash(shareHash(p))!;
+    expect(analyze(back).ok).toBe(true);
+    expect(analyze(back).totalParams).toBe(analyze(p).totalParams);
+  });
+  it("adds captions beside the network, not into it, and nothing can feed them", () => {
+    const p = build("conv 4 > relu");
+    const node = makeNode("Captions");
+    const q = insertOnEdge(p, p.edges[0].id, node);
+    expect(q.edges).toEqual(p.edges);
+    expect(analyze(q).ok).toBe(true);
+    expect(canConnect(q, "input", node.id)).toBe(false);
+  });
+  it("does not let captions pass for data", () => {
+    const p = autoFix(seen());
+    const [captions] = p.nodes.filter((n) => n.type === "LastStep");
+    const wrong = connect(p, captions.id, "output");
+    expect(analyze(wrong).problem?.message).toContain("Match");
+  });
+});

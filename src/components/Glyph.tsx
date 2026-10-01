@@ -494,6 +494,36 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
           ))}
         </g>
       );
+    case "Match":
+      // Every picture against every caption; the right pairs lie on the diagonal.
+      return (
+        <g>
+          {range(16).map((i) => {
+            const [row, col] = [Math.floor(i / 4), i % 4];
+            return <rect key={i} className={row === col ? "g-solid" : "g-hollow"} x={CX - 26 + col * 15} y={CY - 22 + row * 15} width={12} height={12} rx={2} />;
+          })}
+          {range(4).map((i) => <circle key={i} className="g-dot" cx={CX - 36} cy={CY - 16 + i * 15} r={3.2} />)}
+          {range(4).map((i) => <path key={i} className="g-line g-thick" d={`M${CX - 24 + i * 15} ${CY - 32} h8`} />)}
+        </g>
+      );
+    case "Captions":
+      return (
+        <g>
+          {[0, 1, 2].map((i) => (
+            <g key={i}>
+              <rect className="g-sheet" x={CX - 42} y={CY - 38 + i * 27} width={84} height={22} rx={5} />
+              <path className="g-line" d={`M${CX - 34} ${CY - 27 + i * 27} h30`} />
+              <path className="g-line g-thick" d={`M${CX + 2} ${CY - 27 + i * 27} h${[30, 20, 26][i]}`} />
+            </g>
+          ))}
+        </g>
+      );
+    case "LastStep":
+      return (
+        <g>
+          {range(7).map((i) => <rect key={i} className={i === 6 ? "g-solid" : "g-hollow"} opacity={i === 6 ? 1 : 0.55} x={CX - 46 + i * 13.4} y={CY - 26} width={10.5} height={52} rx={2} />)}
+        </g>
+      );
     case "Hyena":
       // One filter as long as everything it reads.
       return (

@@ -1,4 +1,4 @@
-import { denseParams, last, n, need, num, torchModule, kerasLayer, type EmitContext, type Fix, type LayerDef } from "./kit";
+import { denseParams, last, n, need, num, tokensError, torchModule, kerasLayer, type EmitContext, type Fix, type LayerDef } from "./kit";
 
 /** Layers that each found a different answer to the same question: how should the numbers mix? */
 
@@ -183,4 +183,64 @@ export const MIXING_DEFS: LayerDef[] = [
     state: (d, p) => ({ fixed: d * (n(p, "kernel") - 1) }),
     ...both("ShortConv", "short_conv", ["short_conv"], (c) => `${last(c.ins[0].shape)}, kernel=${c.p.kernel}`),
   },
+  {
+    type: "Captions",
+    stem: "captions",
+    label: "Captions",
+    category: "sequence",
+    source: true,
+    what: "Starts a second stream: one short caption for every class, spelled out in letters.",
+    why: "A network that reads the names of its classes can learn what they mean, instead of treating them as numbers.",
+    analogy: "The cards next to the paintings in a museum.",
+    fields: [
+      {
+        kind: "select",
+        key: "pattern",
+        label: "Caption",
+        help: "The class name goes where the dots are. CLIP did better with a whole sentence than with a bare name.",
+        options: [
+          { value: "photo", label: "a photo of a …" },
+          { value: "name", label: "only the name" },
+        ],
+      },
+      num("steps", "Letters", "How many letters of each caption are read. Short ones get empty steps in front.", 4, 128),
+    ],
+    defaults: { pattern: "photo", steps: 32 },
+    infer: (_ins, p, ctx) =>
+      ctx.task === "classify" && ctx.classes > 0
+        ? { out: { shape: [n(p, "steps")], tokens: true, vocab: 96 } }
+        : { error: "Captions are made from class names, so they need data where the answer is one of a few classes.", fix: { kind: "remove", label: "Remove this layer" } },
+    params: () => 0,
+    summary: (p) => (p.pattern === "photo" ? "a photo of a …" : "class names"),
+    ...both("Captions", "Captions", ["captions"], (c) => `CLASSES, "${c.p.pattern === "photo" ? "a photo of a {}" : "{}"}", steps=${c.p.steps}`),
+  },
+  {
+    type: "Match",
+    stem: "match",
+    label: "Match",
+    category: "combine",
+    multi: true,
+    meets: true,
+    what: "Compares the data with every caption and scores how well they fit.",
+    why: "Pictures and words end up in the same space, so any sentence can become a class. This is the heart of CLIP.",
+    analogy: "Laying a photo next to a stack of captions and pointing at the right one.",
+    fields: [],
+    defaults: {},
+    infer: (ins, _p, ctx) => {
+      const [data, captions] = [ins.filter((t) => !t.captions), ins.filter((t) => t.captions)];
+      const bad = ins.find((t) => t.tokens || t.shape.length !== 1);
+      if (bad) return bad.tokens ? tokensError("Match") : { error: `Match needs one list of numbers from each side, but it is receiving ${bad.shape.join("×")}. End both sides with a Global Average, a Last Step or a Flatten.` };
+      if (data.length === 1 && !captions.length) return { error: "Match needs captions to compare with.", fix: { kind: "captions", size: data[0].shape[0], label: "Add captions" } };
+      if (data.length !== 1 || captions.length !== 1) return { error: "Match compares exactly two things: one branch that saw the data and one that read the captions." };
+      if (data[0].shape[0] !== captions[0].shape[0]) return { error: `Both sides must end in lists of the same length, but they have ${data[0].shape[0]} and ${captions[0].shape[0]} numbers. Set the units of their last Dense layers to the same number.` };
+      return { out: { shape: [ctx.classes], scores: true } };
+    },
+    params: () => 1,
+    summary: () => "by angle",
+    torch: (c) => ({ init: [`self.${c.name} = Match()`], forward: [`${c.out} = self.${c.name}(${sides(c)})`], helpers: ["match"] }),
+    keras: (c) => ({ lines: [`${c.out} = Match()(${sides(c)})`], helpers: ["match"] }),
+  },
 ];
+
+/** The data first, whichever was connected first. */
+const sides = (c: EmitContext) => (c.ins[0].captions ? [c.xs[1], c.xs[0]] : c.xs).join(", ");

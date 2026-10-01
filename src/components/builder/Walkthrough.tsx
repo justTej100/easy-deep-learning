@@ -22,7 +22,7 @@ export function Walkthrough({ steps, at, onStep, onClose }: Props) {
         <p className="walk-title">
           <strong>{def.label}</strong>
           <span className="mono">
-            {node.type !== "Input" && `${info.ins.map((t) => fmt(t.shape)).join(" + ")} → `}
+            {info.ins.length > 0 && `${info.ins.map((t) => fmt(t.shape)).join(" + ")} → `}
             {info.out && fmt(info.out.shape)}
           </span>
         </p>

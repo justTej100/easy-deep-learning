@@ -46,7 +46,7 @@ export function LayerPanel({ project, analysis, node, nameOf, edit, onDuplicate,
 
       {info.out && (
         <dl className="facts">
-          {node.type !== "Input" && (
+          {info.ins.length > 0 && (
             <div>
               <dt>In</dt>
               <dd>{info.ins.map(describe).join(" + ")}</dd>

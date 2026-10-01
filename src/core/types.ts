@@ -47,6 +47,9 @@ export type LayerType =
   | "StateSpace"
   | "Hyena"
   | "ShortConv"
+  | "Captions"
+  | "Match"
+  | "LastStep"
   | "Highway"
   | "KAN"
   | "FourierMix"
@@ -97,7 +100,16 @@ export type LayerType =
  *   [C, H, W] image / feature maps    [L, F] sequence    [F] vector
  * `tokens` marks integer ids of shape [L]; only an Embedding can read those.
  */
-export type Tensor = { shape: number[]; tokens?: boolean };
+export type Tensor = {
+  shape: number[];
+  tokens?: boolean;
+  /** How many different ids there are, when the dataset does not decide it. */
+  vocab?: number;
+  /** One for every class instead of one for every example: it comes from the captions. */
+  captions?: boolean;
+  /** Already one score per class. */
+  scores?: boolean;
+};
 
 export type ParamValue = number | string | boolean;
 export type Params = Record<string, ParamValue>;

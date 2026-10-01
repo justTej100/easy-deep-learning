@@ -35,7 +35,9 @@ export type Fix =
   | { label: string; kind: "insert"; type: LayerType }
   | { label: string; kind: "set"; key: string; value: ParamValue }
   | { label: string; kind: "swap"; type: LayerType }
-  | { label: string; kind: "remove" };
+  | { label: string; kind: "remove" }
+  | { label: string; kind: "input" }
+  | { kind: "captions"; size: number; label: string };
 
 export type Infer = { out: Tensor } | { error: string; fix?: Fix };
 
@@ -70,6 +72,10 @@ export type LayerDef = {
   peekFix?: Fix;
   /** What it has to remember to write the next letter: numbers per step so far, or a fixed total. */
   state?: (width: number, p: Params) => { perStep: number } | { fixed: number };
+  /** starts a stream of its own, so nothing connects to it */
+  source?: boolean;
+  /** brings pictures and captions together; nothing else may */
+  meets?: boolean;
   /** accepts two or more inputs */
   multi?: boolean;
   what: string;

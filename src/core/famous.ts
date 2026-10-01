@@ -859,6 +859,31 @@ const NETWORKS: Famous[] = [
     recipe: `embed 128 > ${repeat(2, "shortconv 3 > swiglu 384")} > qwenattention 4 2 > swiglu 384 > shortconv 3 > swiglu 384 > qwenattention 4 2 > swiglu 384 > rmsnorm`,
     about: { year: 2025, family: "Language", original: "354 million", source: "https://huggingface.co/LiquidAI/LFM2-350M", mini: "Five layers instead of 16, in the same kind of order." },
   },
+  {
+    id: "clip",
+    name: "CLIP",
+    blurb: "Learns to see by matching pictures with sentences.",
+    data: { id: "cifar10" },
+    training: PHOTOS,
+    nodes: [
+      ["patches", "PatchEmbed", { size: 4, dim: 96 }],
+      ["place", "LearnedPosition"],
+      ["see", "TransformerEncoder", { heads: 4, ff: 384, layers: 3 }],
+      ["see_norm", "LayerNorm"],
+      ["average", "GlobalAvgPool"],
+      ["see_out", "Linear", { units: 64 }],
+      ["captions", "Captions", { pattern: "photo", steps: 32 }],
+      ["letters", "Embedding", { dim: 64 }],
+      ["order", "LearnedPosition"],
+      ["read", "TransformerDecoder", { heads: 4, ff: 256, layers: 2 }],
+      ["read_norm", "LayerNorm"],
+      ["last", "LastStep"],
+      ["read_out", "Linear", { units: 64 }],
+      ["match", "Match"],
+    ],
+    paths: ["input>patches>place>see>see_norm>average>see_out>match>output", "captions>letters>order>read>read_norm>last>read_out>match"],
+    about: { year: 2021, family: "Vision", original: "151 million", source: "https://arxiv.org/abs/2103.00020", mini: "Both halves are small, and the captions come from the ten class names instead of 400 million pairs from the web. It learns to pick the caption for a picture, but not the picture for a caption. Reads letters instead of word pieces." },
+  },
 ];
 
 /** Oldest first. */

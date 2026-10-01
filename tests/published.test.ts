@@ -156,6 +156,12 @@ describe("published weight counts", () => {
     const layer = big(4096, "GroupedAttention", { heads: 32, groups: 32, level: true, after: true, before: false }) + big(4096, "FeedForward", { inner: 11008, style: "swiglu", after: true, before: false });
     expect((32 * layer + 2 * 100_352 * 4096 + 4096) / 1e9).toBeCloseTo(7.3, 1);
   });
+  it("CLIP ViT-B/32", () => {
+    const layers = (d: number) => 12 * big(d, "TransformerEncoder", { heads: d / 64, ff: 4 * d, layers: 1 });
+    const see = 768 * 32 * 32 * 3 + 768 + 50 * 768 + 4 * 768 + layers(768) + 768 * 512;
+    const read = 49_408 * 512 + 77 * 512 + 2 * 512 + layers(512) + 512 * 512;
+    expect(see + read + big(512, "Match", {})).toBe(151_277_313);
+  });
   it("Mistral 7B", () => {
     const layer = big(4096, "GroupedAttention", { heads: 32, groups: 8 }) + big(4096, "FeedForward", { inner: 14336, style: "swiglu" });
     expect(32 * layer + 2 * 32_000 * 4096 + 4096).toBe(7_241_732_096);

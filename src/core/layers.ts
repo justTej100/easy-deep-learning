@@ -479,6 +479,22 @@ const DEFS: LayerDef[] = [
     keras: (c) => kerasLayer(c, `layers.GlobalAveragePooling${c.ins[0].shape.length === 3 ? "2D" : "1D"}()`),
   },
   {
+    type: "LastStep",
+    stem: "last_step",
+    label: "Last Step",
+    category: "sequence",
+    what: "Keeps only the final step of a sequence and drops the rest.",
+    why: "In a network that only looks back, the last step is the only one that has read everything.",
+    analogy: "Asking for the verdict once the whole case has been heard.",
+    fields: [],
+    defaults: {},
+    infer: ([t]) => need("Last Step", t, [2], "a sequence (steps×features)", { kind: "remove", label: "Remove this layer" }) ?? { out: { shape: [t.shape[1]] } },
+    params: () => 0,
+    summary: () => "",
+    torch: (c) => ({ init: [], forward: [`${c.out} = ${c.xs[0]}[:, -1]`] }),
+    keras: (c) => ({ lines: [`${c.out} = ${c.xs[0]}[:, -1]`] }),
+  },
+  {
     type: "GlobalMaxPool",
     stem: "global_max",
     label: "Global Max",
@@ -580,10 +596,10 @@ const DEFS: LayerDef[] = [
             error: "Embedding only reads word ids, so it has to come straight after a text input.",
             fix: { kind: "remove", label: "Remove this layer" },
           },
-    params: (_i, p, ctx) => ctx.vocab * n(p, "dim"),
+    params: ([t], p, ctx) => (t.vocab ?? ctx.vocab) * n(p, "dim"),
     summary: (p) => `${p.dim} per word`,
-    torch: (c) => torchModule(c, `nn.Embedding(${c.ctx.vocab}, ${c.p.dim})`),
-    keras: (c) => kerasLayer(c, `layers.Embedding(${c.ctx.vocab}, ${c.p.dim})`),
+    torch: (c) => torchModule(c, `nn.Embedding(${c.ins[0].vocab ?? c.ctx.vocab}, ${c.p.dim})`),
+    keras: (c) => kerasLayer(c, `layers.Embedding(${c.ins[0].vocab ?? c.ctx.vocab}, ${c.p.dim})`),
   },
   {
     type: "PatchEmbed",
@@ -965,10 +981,12 @@ const DEFS: LayerDef[] = [
     params: ([t], p, ctx) => {
       if (p.goal === "rebuild") return denseParams(t.shape[0], sameSize(t.shape, ctx.input.shape) ? ctx.input.shape[0] : product(ctx.input.shape));
       if (ctx.task === "detect") return denseParams(t.shape[0], 5 + ctx.classes);
+      if (t.scores) return 0; // a Match layer already gives one score per class
       return denseParams(last(t.shape), ctx.task === "write" ? ctx.vocab : ctx.classes);
     },
     summary: (p) => (p.goal === "rebuild" ? "rebuild input" : ""),
     torch: (c) => {
+      if (c.p.goal !== "rebuild" && c.ins[0].scores) return { init: [], forward: [`${c.out} = ${c.xs[0]}  # already one score per class`] };
       if (c.p.goal === "rebuild" && sameSize(c.ins[0].shape, c.outShape)) return torchModule(c, `nn.Conv2d(${c.ins[0].shape[0]}, ${c.outShape[0]}, kernel_size=1)`);
       if (c.p.goal === "rebuild") {
         const reshape = c.outShape.length > 1 ? `.reshape(-1, ${c.outShape.join(", ")})` : "";
@@ -982,6 +1000,7 @@ const DEFS: LayerDef[] = [
     },
     keras: (c) => {
       const s = c.outShape;
+      if (c.p.goal !== "rebuild" && c.ins[0].scores) return { lines: [`${c.out} = ${c.xs[0]}  # already one score per class`] };
       if (c.p.goal === "rebuild" && sameSize(c.ins[0].shape, s)) return kerasLayer(c, `layers.Conv2D(${s[0]}, 1)`);
       if (c.p.goal !== "rebuild") return kerasLayer(c, c.ctx.task === "detect" ? `layers.Conv2D(${s[0]}, 1)` : `layers.Dense(${last(s)})`);
       const lines = [`${c.out} = layers.Dense(${product(s)})(${c.xs[0]})`];

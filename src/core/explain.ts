@@ -921,4 +921,17 @@ export const EXPLAINED: Record<string, Explanation> = {
     tries: ["Swap a Short Convolution for Rotary Attention and compare what it has to remember.", "Set 'Steps read' to 8 in the first layers."],
     from: ["llama", "hyena"],
   },
+  clip: {
+    problem: "A network trained on 1,000 labels knows 1,000 things. For anything else, people had to collect and label new photos by hand.",
+    idea: [
+      "Use two networks side by side. One looks at a picture, the other reads a sentence.",
+      "Each one ends in a list of numbers of the same length, scaled so that only its direction counts.",
+      "Train both so that a picture and its own caption point the same way, and all other pairs in the batch point apart.",
+      "To label a photo, write a caption for every option, such as 'a photo of a dog', and pick the one that fits best.",
+      "There is no fixed list of answers. Change the sentences and you have a different classifier.",
+    ],
+    legacy: "Trained on 400 million pairs from the web, it matched the original ResNet-50 on ImageNet without using any of its 1.28 million labels. Its picture half gives many chat models their eyes, and its text half steered the first Stable Diffusion.",
+    tries: ["Set 'Caption' to only the name and see if the sentence helped.", "Swap the picture half for residual blocks. CLIP came in a ResNet version too.", "After training, change the class names in the code to words such as sailboat and test it again. The weights still fit."],
+    from: ["vit", "gpt2"],
+  },
 };

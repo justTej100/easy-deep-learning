@@ -30,7 +30,7 @@ function emitLayers(p: Project, a: Analysis, framework: Framework): { layers: Em
   const byId = new Map(p.nodes.map((n) => [n.id, n]));
   const used = a.order.filter((id) => a.info.get(id)!.used);
   const g = { nodes: p.nodes, edges: p.edges.filter((e) => a.info.get(e.source)!.used && a.info.get(e.target)!.used) };
-  const straight = used.every((id) => g.edges.filter((e) => e.source === id).length <= 1);
+  const straight = used.every((id) => g.edges.filter((e) => e.source === id).length <= 1 && !LAYERS[byId.get(id)!.type].source);
 
   const totals = new Map<string, number>();
   for (const id of used) {
@@ -53,7 +53,8 @@ function emitLayers(p: Project, a: Analysis, framework: Framework): { layers: Em
     const name = totals.get(def.stem)! > 1 ? `${def.stem}${index}` : def.stem;
     // A straight network reads best as x = ...; branches need their own names.
     const out = straight ? "x" : `${name}_out`;
-    const xs = sourcesOf(g, id).map((s) => vars.get(s)!);
+    // A layer that starts its own stream still gets x, only so that Keras knows it belongs to the network.
+    const xs = def.source ? ["x"] : sourcesOf(g, id).map((s) => vars.get(s)!);
     const info = a.info.get(id)!;
     const c = { name, xs, out, ins: info.ins, outShape: info.out!.shape, p: node.params, ctx };
     if (framework === "pytorch") {

@@ -1,3 +1,4 @@
+import { autoFix } from "@/core/graph";
 import { buildChain, parseRecipe } from "@/core/recipe";
 import { TEMPLATES, wired } from "@/core/templates";
 import type { DatasetId, Project } from "@/core/types";
@@ -45,6 +46,7 @@ export const ZOO: Record<string, Project> = {
   text_options: chain("text", "embed 12 > localrotary 3 1 4 > gemmaattention 2 1 5 > gemmaffn 14 > geglu 9 > bitrotary 2 2 > bitswiglu 10 > mixtral 3 2 7", { size: 21 }),
   image_third_blocks: chain("cifar10", "conv 8 > regnet 12 2 3 > regnet 12 1 4 > cbamresidual 9 > cbam 4 > ghost 7 9 > seghost 10 21 5 2 > seghost 10 14 3 > repvgg 10 > repvgg 12 2 > fusedmbconv 12 1 > fusedmbconv 14 3 5 > globalmax"),
   image_third_attention: chain("cifar10", "conv 12 > focal 1 > focal 3 > naf > star 2 > gridswin 3 4 > pixelshuffle 2 > pool 4 > patches 4 6 > bimamba 1 3 > bimamba 2 2"),
+  captions_added: autoFix(chain("fashion", "conv 6 s2 > relu > globalavg > dense 12 > match")),
   text_third_parts: chain("text", "embed 12 > tcn 10 2 > tcn 10 4 2 > s4d 3 > hyena > shortconv > shortconv 4 > mamba2 3 5 > rwkv 2 > channelmix 7", { size: 21 }),
   text_norms: chain("text", "embed 12 > olmoattention 3 1 > olmoffn 14 > qwenattention 2 1 > sharedattention 2 2", { size: 21 }),
   series_third: chain("waves", "dense 8 > s4d 4 > hyena > tcn 9 1 > rwkv 3 > globalmax"),
