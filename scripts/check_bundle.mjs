@@ -13,7 +13,7 @@ const LIMITS = {
   "landing page HTML": 95,
   "landing page scripts": 240,
   "largest network page": 25,
-  "all scripts": 350,
+  "all scripts": 375,
   "all styles": 14,
 };
 

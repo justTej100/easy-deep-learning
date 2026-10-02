@@ -15,6 +15,10 @@
     "score": 0.866,
     "cost": 1.27
   },
+  "canon": {
+    "score": 0.909,
+    "cost": 0.57
+  },
   "cbam": {
     "score": 1.0,
     "cost": 7.0
@@ -39,9 +43,17 @@
     "score": 0.621,
     "cost": 1.4
   },
+  "deepseek_v4": {
+    "score": 0.908,
+    "cost": 1.31
+  },
   "deltanet": {
     "score": 0.902,
     "cost": 1.45
+  },
+  "deltaproduct": {
+    "score": 0.908,
+    "cost": 2.79
   },
   "densenet": {
     "score": 0.941,
@@ -66,6 +78,10 @@
   "efficientnetv2": {
     "score": 1.0,
     "cost": 3.97
+  },
+  "engram": {
+    "score": 0.907,
+    "cost": 0.67
   },
   "espcn": {
     "score": 0.815,
@@ -131,6 +147,10 @@
     "score": 0.906,
     "cost": 4.9
   },
+  "jit": {
+    "score": 0.713,
+    "cost": 4.27
+  },
   "kan": {
     "score": 0.914,
     "cost": 0.21
@@ -171,9 +191,21 @@
     "score": 0.895,
     "cost": 1.52
   },
+  "mamba3": {
+    "score": 0.907,
+    "cost": 1.45
+  },
+  "mambavision": {
+    "score": 0.93,
+    "cost": 7.18
+  },
   "maxvit": {
     "score": 0.996,
     "cost": 7.11
+  },
+  "mhc": {
+    "score": 0.904,
+    "cost": 3.52
   },
   "mistral": {
     "score": 0.903,
@@ -199,6 +231,10 @@
     "score": 0.727,
     "cost": 2.55
   },
+  "nemotron3": {
+    "score": 0.906,
+    "cost": 1.68
+  },
   "nin": {
     "score": 0.57,
     "cost": 3.23
@@ -206,6 +242,10 @@
   "olmo2": {
     "score": 0.912,
     "cost": 1.25
+  },
+  "ouro": {
+    "score": 0.687,
+    "cost": 2.37
   },
   "perceptron": {
     "score": 0.941,
@@ -299,6 +339,10 @@
     "score": 0.76,
     "cost": 1.56
   },
+  "trm": {
+    "score": 0.871,
+    "cost": 1.57
+  },
   "unet": {
     "score": 0.823,
     "cost": 1.43
@@ -314,6 +358,10 @@
   "vit": {
     "score": 0.379,
     "cost": 1.07
+  },
+  "vit5": {
+    "score": 0.672,
+    "cost": 4.55
   },
   "wave_gru": {
     "score": 0.989,
@@ -335,6 +383,10 @@
     "score": 0.907,
     "cost": 1.27
   },
+  "xsa": {
+    "score": 0.898,
+    "cost": 0.89
+  },
   "yolo": {
     "score": 0.863,
     "cost": 1.29
@@ -342,5 +394,9 @@
   "yolo11": {
     "score": 0.894,
     "cost": 1.94
+  },
+  "yolo12": {
+    "score": 0.883,
+    "cost": 2.99
   }
 }
