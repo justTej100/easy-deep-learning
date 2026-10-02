@@ -7,13 +7,14 @@ Draw a neural network in the browser, see the shape of the data at every step, a
 - **Draws your network.** Every layer is a picture of its output: sheets for images, neurons for lists, steps for sequences.
 - **Does more than sorting.** Networks can pick a label, find objects with boxes (YOLO-style), or write text one letter at a time (GPT-style).
 - **Builds in a few clicks.** Click a layer to add it, press **+** on a wire to insert one, or type `conv 32 > relu > pool > dense 64`.
+- **Matches pictures with words.** Add captions as a second stream and a Match layer, as in CLIP. After training you can swap in other class names.
 - **Explains mistakes.** When two layers do not fit, you get a plain explanation and usually a button that fixes it.
 - **Follows the data.** Step through the network one layer at a time.
 - **Writes the code.** A full PyTorch or Keras script with data loading and a training loop. Click a layer to find its lines.
 - **Trains in Colab.** *Open in Colab* downloads a notebook and opens Colab, where you upload it and choose Run all. Nothing trains on this site.
-- **Opens famous networks.** 78 of them, one click from the landing page and sized for a free Colab GPU:
-  - *See:* Perceptron, LeNet, AlexNet (small, and at its original size), Network in Network, VGG, GoogLeNet, U-Net, Highway, ResNet-18 and 50, Wide ResNet, ResNeXt, DenseNet, SqueezeNet, Xception, SENet, MobileNetV2 and V3, ShuffleNetV2, EfficientNet, ViT, Swin, MLP-Mixer, gMLP, PoolFormer, ConvMixer, ConvNeXt V2, KAN, YOLO, YOLO11, DnCNN, ESPCN, CBAM, GhostNet, RegNet, RepVGG, EfficientNetV2, MaxViT, FocalNet, NAFNet, StarNet, Vision Mamba
-  - *Read and write:* WaveNet, BERT, GPT-2, Linear Transformer, DeltaNet, Gated DeltaNet, FNet, GPT-NeoX, Mamba, RetNet, Mixtral, Llama 3, DeepSeek-V3, BitNet, Griffin, xLSTM, Differential Transformer, Qwen3-Next, Gemma 3, Kimi Linear, Kimi K3, LSTM, TextCNN, the original Transformer, TCN, S4, Hyena, Mistral 7B, Mamba-2, Jamba, OLMo 2, RWKV-7, Qwen3, gpt-oss, LFM2
+- **Opens famous networks.** 93 of them, one click from the landing page and sized for a free Colab GPU:
+  - *See:* Perceptron, LeNet, AlexNet (small, and at its original size), Network in Network, VGG, GoogLeNet, U-Net, Highway, ResNet-18 and 50, Wide ResNet, ResNeXt, DenseNet, SqueezeNet, Xception, SENet, MobileNetV2 and V3, ShuffleNetV2, EfficientNet, ViT, Swin, MLP-Mixer, gMLP, PoolFormer, ConvMixer, ConvNeXt V2, KAN, YOLO, YOLO11, DnCNN, ESPCN, CBAM, GhostNet, RegNet, RepVGG, EfficientNetV2, MaxViT, FocalNet, NAFNet, StarNet, Vision Mamba, CLIP, MambaVision, YOLOv12, JiT, ViT-5
+  - *Read and write:* WaveNet, BERT, GPT-2, Linear Transformer, DeltaNet, Gated DeltaNet, FNet, GPT-NeoX, Mamba, RetNet, Mixtral, Llama 3, DeepSeek-V3, BitNet, Griffin, xLSTM, Differential Transformer, Qwen3-Next, Gemma 3, Kimi Linear, Kimi K3, LSTM, TextCNN, the original Transformer, TCN, S4, Hyena, Mistral 7B, Mamba-2, Jamba, OLMo 2, RWKV-7, Qwen3, gpt-oss, LFM2, DeltaProduct, Tiny Recursive Model, Ouro, Canon Layers, Hyper-Connections (mHC), Engram, Exclusive Self Attention, Mamba-3, Nemotron 3 Super, DeepSeek-V4
 - **Explains them.** Every famous network has its own page: the problem it solved, how it works step by step, what is inside its blocks, the shape of the data after every layer, and things to try.
 - **Starts from something simple.** Eight small networks to learn from.
 - **Keeps your work.** It saves in your browser, and you can share a link or save a file.
@@ -71,7 +72,7 @@ python scripts/check_learning.py /tmp/exports --update
 
 - `src/core`: everything about networks, with no interface code
   - `layers.ts`: one entry per layer, with its settings, shape rule, weight count, explanation and code
-  - `vision.ts`, `mixing.ts`, `llm.ts`: the same for the blocks of well-known networks, with their Python in `visionCode.ts`, `mixingCode.ts` and `llmCode.ts`
+  - `vision.ts`, `mixing.ts`, `llm.ts`, `recent.ts`: the same for the blocks of well-known networks, with their Python in `visionCode.ts`, `mixingCode.ts`, `llmCode.ts` and `recentCode.ts`
   - `famous.ts`: the famous networks, with sources and what was simplified
   - `explain.ts`: the text of their pages
   - `inside.ts`: what happens inside each block, step by step
@@ -84,4 +85,4 @@ python scripts/check_learning.py /tmp/exports --update
 - `src/components/builder`: the builder
 - `src/app`: pages and styles. `networks/[id]` is the page of one famous network
 
-To add a layer, add its name in `types.ts`, its entry in `layers.ts` (or `vision.ts`, `mixing.ts` or `llm.ts`) and its drawing in `Glyph.tsx`, describe a block's steps in `inside.ts`, then add a network that uses it to `tests/zoo.ts`.
+To add a layer, add its name in `types.ts`, its entry in `layers.ts` (or `vision.ts`, `mixing.ts`, `llm.ts` or `recent.ts`) and its drawing in `Glyph.tsx`, describe a block's steps in `inside.ts`, then add a network that uses it to `tests/zoo.ts`.
