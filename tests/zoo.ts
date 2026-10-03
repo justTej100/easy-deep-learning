@@ -58,4 +58,5 @@ export const ZOO: Record<string, Project> = {
   image_add: wired("add", "Add", "", { id: "digits" }, [["a", "Conv2d", { filters: 4 }], ["b", "Conv2d", { filters: 4 }], ["sum", "Add"], ["flat", "Flatten"]], ["input>a>b>sum>flat>output", "a>sum"]).build(),
   image_patches: chain("cifar10", "conv 5 > patches 5 6 > gpt 1 2 8 > flatten"),
   folder_cnn: chain("images", "conv 4 > pool 4 > globalavg", { channels: 1, size: 32, classNames: ["cat", "dog", "owl"] }),
+  text_frontier: chain("text", "embed 12 > dsmla 3 5 6 > dsa 2 4 7 16 > dsa 3 90 5 18 > nsa 3 1 4 2 3 > nsa 2 2 6 9 1 > deepnorm 2 3 11 > glmattention 3 1", { size: 21 }),
 };

@@ -675,7 +675,7 @@ class SpareTiles(layers.Layer):
 
 
 @keras.saving.register_keras_serializable()
-class Volume(layers.Layer):
+class TileVolume(layers.Layer):
     """One dial per channel that starts near zero (LayerScale)."""
 
     def build(self, shape):
@@ -714,7 +714,7 @@ def picture_transformer(width, side, layers, heads, inner, registers, style, qui
         x = SpareTiles(registers)(x) if registers else x
         for _ in range(layers):
             for part in (look, think):
-                x = x + (Volume()(part(level(x))) if quiet else part(level(x)))
+                x = x + (TileVolume()(part(level(x))) if quiet else part(level(x)))
         return x[:, : side * side]
 
     return apply`,

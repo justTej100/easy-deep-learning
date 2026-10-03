@@ -109,6 +109,11 @@ word("unpatch unpatches", "Unpatchify", ["size"]);
 word("mambavision", "MambaVisionMixer", ["state"]);
 word("areaattention a2c2f", "AreaAttention", ["filters", "depth", "areas"]);
 word("laststep", "LastStep");
+word("rotarylatent dsmla", "RotaryLatentAttention", ["heads", "latent", "size"]);
+word("dsa", "RotaryLatentAttention", ["heads", "pick", "latent", "size"], { pick: 16 });
+word("nsa", "NativeSparseAttention", ["heads", "groups", "block", "keep", "recent"]);
+word("deepnorm", "DeepNormStack", ["layers", "heads", "inner"]);
+word("glmattention halfrotary", "GroupedAttention", ["heads", "groups"], { partial: true, level: true });
 word("flatten", "Flatten");
 word("reshape", "Reshape", ["channels", "height", "width"]);
 word("dense linear fc", "Linear", ["units"]);
@@ -241,6 +246,7 @@ export function toRecipe(p: Project): string | null {
   const used = a.order.filter((id) => a.info.get(id)!.used).map((id) => byId.get(id)!);
   if (used.some((n) => sourcesOf(p, n.id).length > 1 || LAYERS[n.type].multi)) return null;
   const name = (n: NetNode) => {
+    if (n.params.output === "all") return undefined; // no word says that every step is passed on
     if (n.type === "LSTM" && n.params.bidirectional) return "bilstm";
     if (n.type === "GRU" && n.params.bidirectional) return "bigru";
     // Several words can share a layer; pick the one whose presets match.

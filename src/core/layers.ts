@@ -27,6 +27,7 @@ import {
 } from "./kit";
 import { LLM_DEFS } from "./llm";
 import { MIXING_DEFS } from "./mixing";
+import { FRONTIER_DEFS } from "./frontier";
 import { RECENT_DEFS } from "./recent";
 import { VISION_DEFS, sameSize } from "./vision";
 import type { LayerType, Params } from "./types";
@@ -1014,6 +1015,7 @@ const DEFS: LayerDef[] = [
   ...MIXING_DEFS,
   ...LLM_DEFS,
   ...RECENT_DEFS,
+  ...FRONTIER_DEFS,
 ];
 
 export const LAYERS = Object.fromEntries(DEFS.map((d) => [d.type, d])) as Record<LayerType, LayerDef>;

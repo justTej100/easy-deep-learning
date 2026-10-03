@@ -163,6 +163,7 @@ export const LLM_DEFS: LayerDef[] = [
       num("groups", "Shared histories", "How many separate histories are kept. Same as Heads means no sharing.", 1, 16),
       num("window", "Look back at most", "Only the last so many steps are visible, which keeps memory small. 0 means all of them.", 0, 4096),
       { kind: "toggle", key: "rotary", label: "Rotary positions", help: "Turns each vector by an angle that depends on its place (RoPE), so order is known." },
+      { kind: "toggle", key: "partial", label: "Turn only half", help: "Half of each vector marks the position, the other half is left to compare meaning alone. Used in GLM-4.5." },
       { kind: "toggle", key: "gate", label: "Gated", help: "Evens out queries and keys, and decides how much of each result passes. Used in Qwen3-Next." },
       { kind: "toggle", key: "level", label: "Even out queries and keys", help: "Normalizes both before they are compared, which keeps training steady. Used in Gemma 3." },
       { kind: "toggle", key: "exclusive", label: "Only what others say", help: "Takes out the part of each answer that the step already knew itself. Costs no weights (Exclusive Self Attention)." },
@@ -171,7 +172,7 @@ export const LLM_DEFS: LayerDef[] = [
       TERNARY,
       SKIP,
     ],
-    defaults: { heads: 4, groups: 2, window: 0, rotary: true, gate: false, level: false, exclusive: false, before: true, after: false, ternary: false, skip: true },
+    defaults: { heads: 4, groups: 2, window: 0, rotary: true, partial: false, gate: false, level: false, exclusive: false, before: true, after: false, ternary: false, skip: true },
     infer: ([t], p) => {
       const d = t.shape[t.shape.length - 1];
       const bad = need("Rotary Attention", t, [2], wants) ?? headsError("Rotary Attention", d, n(p, "heads"));
@@ -180,6 +181,7 @@ export const LLM_DEFS: LayerDef[] = [
         const fits = Array.from({ length: n(p, "heads") }, (_, i) => n(p, "heads") - i).find((g) => g <= n(p, "groups") && n(p, "heads") % g === 0)!;
         return { error: `${p.heads} heads cannot be shared evenly between ${p.groups} histories.`, fix: { kind: "set", key: "groups", value: fits, label: `Keep ${fits}` } };
       }
+      if (p.rotary && p.partial && (d / n(p, "heads")) % 4) return { error: `Turning only half needs a size per head that divides by 4, but it is ${d / n(p, "heads")}.`, fix: { kind: "set", key: "partial", value: false, label: "Turn all of it" } };
       if (p.rotary && (d / n(p, "heads")) % 2) return { error: `Rotary positions need an even size per head, but it is ${d / n(p, "heads")}.`, fix: { kind: "set", key: "rotary", value: false, label: "Turn rotary positions off" } };
       return { out: { shape: t.shape } };
     },
@@ -489,7 +491,7 @@ export const LLM_DEFS: LayerDef[] = [
   },
 ];
 
-const rotary = (c: EmitContext) => `RotaryAttention(${last(c.ins[0].shape)}, ${c.p.heads}, groups=${c.p.groups}, rotary=${c.p.rotary ? "True" : "False"}, gate=${c.p.gate ? "True" : "False"}${c.p.window ? `, window=${c.p.window}` : ""}${c.p.level ? ", level=True" : ""}${c.p.exclusive ? ", exclusive=True" : ""}${extras(c.p)})`;
+const rotary = (c: EmitContext) => `RotaryAttention(${last(c.ins[0].shape)}, ${c.p.heads}, groups=${c.p.groups}, rotary=${c.p.rotary ? "True" : "False"}, gate=${c.p.gate ? "True" : "False"}${c.p.window ? `, window=${c.p.window}` : ""}${c.p.level ? ", level=True" : ""}${c.p.exclusive ? ", exclusive=True" : ""}${c.p.rotary && c.p.partial ? ", partial=True" : ""}${extras(c.p)})`;
 const bits = (c: EmitContext) => (c.p.ternary ? ["bits"] : []);
 const mamba = (c: EmitContext) => `Mamba(${last(c.ins[0].shape)}, expand=${c.p.expand}, state=${c.p.state}${c.p.both ? ", both=True" : ""})`;
 

@@ -90,6 +90,15 @@ const INSIDE: Partial<Record<LayerType, Lane | ((p: Params, same: boolean) => La
     ...optional(Number(p.depth) > 1, `Keep adding, ${p.depth} rounds`),
     "1×1 filters",
   ],
+  RotaryLatentAttention: (p) => [
+    plus(
+      "Normalize",
+      split("Compare", "Make questions", `Squeeze each step to ${p.latent} numbers and store them > Expand to keys and values`, `Store ${p.turn} more for its place > Turn them by position`),
+      Number(p.pick) > 0 ? `A quick scout picks ${p.pick} steps > Read only those` : "Add up the values of all earlier steps",
+    ),
+  ],
+  NativeSparseAttention: (p) => [plus("Normalize > Make questions, keys and values", split("Add", `One summary per ${p.block} steps > Skim them all`, `Pick the ${p.keep} best block${p.keep === 1 ? "" : "s"} > Read them in full`, `Read the last ${p.recent} step${p.recent === 1 ? "" : "s"}`), "Each part has its own gate")],
+  DeepNormStack: (p) => [split("Add", "Look back, with rotary positions", `Turn up by ${Math.sqrt(2 * Number(p.layers)).toFixed(1)}`), "Normalize", split("Add", `Gated dense, ${p.inner} wide`, `Turn up by ${Math.sqrt(2 * Number(p.layers)).toFixed(1)}`), "Normalize", ...optional(Number(p.layers) > 1, `Repeat for ${p.layers} layers`)],
   Match: [split("Compare", "Data > Scale to length 1", "Captions > Scale to length 1"), "Multiply by a learned sharpness"],
   PatchMerge: "Normalize > Join every 2×2 pixels",
   SwinBlock: (p) => [plus(p.grid ? `Normalize > Group ${p.window}×${p.window} pixels spread over the picture > Attention inside each group` : `Normalize > ${p.shift ? "Slide the picture half a window > " : ""}Cut into ${p.window}×${p.window} windows > Attention inside each window${p.shift ? " > Slide back" : ""}`), DENSE_PART],
@@ -111,7 +120,7 @@ const INSIDE: Partial<Record<LayerType, Lane | ((p: Params, same: boolean) => La
     plus(
       `${p.before ? "Normalize > " : ""}${p.groups === p.heads ? "Make questions, keys and values" : `Make ${p.heads} questions, ${p.groups} shared key${p.groups === 1 ? "" : "s"} and value${p.groups === 1 ? "" : "s"}`}`,
       ...optional(p.gate || p.level, "Normalize questions and keys"),
-      ...optional(p.rotary, "Turn them by their position"),
+      ...optional(p.rotary, p.partial ? "Turn half of each by its position" : "Turn them by their position"),
       p.window ? `Compare with the last ${p.window} steps` : "Compare with all earlier steps",
       "Add up the values",
       ...optional(p.exclusive, "Take out what the step said itself"),

@@ -503,6 +503,39 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
           ))}
         </g>
       );
+    case "RotaryLatentAttention":
+      // Short bars are the stored summaries; the solid ones get read.
+      return (
+        <g>
+          {range(8).map((i) => {
+            const read = !Number(params.pick) || [1, 4, 6, 7].includes(i);
+            return (
+              <g key={i}>
+                <rect className={read ? "g-solid" : "g-hollow"} x={CX - 50 + i * 12.5} y={CY + 6} width={9} height={18} rx={2} />
+                <rect className="g-hollow" x={CX - 50 + i * 12.5} y={CY + 27} width={9} height={7} rx={2} />
+                {read && i < 7 && <path className="g-line" d={`M${CX + 42} ${CY + 2} Q${CX - 2 + i * 6} ${CY - 46 + i * 6} ${CX - 45.5 + i * 12.5} ${CY + 2}`} />}
+              </g>
+            );
+          })}
+        </g>
+      );
+    case "NativeSparseAttention":
+      // Summaries on top, the blocks below: chosen ones and the latest are filled.
+      return (
+        <g>
+          {range(4).map((b) => <rect key={b} className="g-sheet" x={CX - 52 + b * 27} y={CY - 26} width={23} height={9} rx={3} />)}
+          {range(4).map((b) => <path key={b} className="g-line" d={`M${CX - 40.5 + b * 27} ${CY - 15} V${CY - 3}`} />)}
+          {range(12).map((i) => <rect key={i} className={[3, 4, 5, 9, 10, 11].includes(i) ? "g-solid" : "g-hollow"} x={CX - 52 + Math.floor(i / 3) * 27 + (i % 3) * 8} y={CY} width={6.5} height={30} rx={1.5} />)}
+        </g>
+      );
+    case "DeepNormStack":
+      // The skip connection is the thick line.
+      return (
+        <g>
+          {range(3).map((i) => <rect key={i} className="g-sheet" x={CX - 34} y={CY - 32 + i * 24} width={42} height={16} rx={4} />)}
+          {range(3).map((i) => <path key={i} className="g-line g-thick" d={`M${CX - 13} ${CY - 38 + i * 24} H${CX + 24} a6 6 0 0 1 6 6 v${10} a6 6 0 0 1 -6 6 H${CX - 13}`} />)}
+        </g>
+      );
     case "Canon":
       // Every step leans on the few before it.
       return (

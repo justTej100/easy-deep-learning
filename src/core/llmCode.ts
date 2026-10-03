@@ -29,10 +29,10 @@ def rotate(x):
 class RotaryAttention(nn.Module):
     """Causal attention with rotary positions, where several heads share one key and value."""
 
-    def __init__(self, width, heads, groups, rotary, gate, window=0, level=False, after=False, dense=nn.Linear, before=True, exclusive=False):
+    def __init__(self, width, heads, groups, rotary, gate, window=0, level=False, after=False, dense=nn.Linear, before=True, exclusive=False, partial=False):
         super().__init__()
         size = width // heads
-        self.heads, self.groups, self.rotary, self.window, self.exclusive = heads, groups, rotary, window, exclusive
+        self.heads, self.groups, self.rotary, self.window, self.exclusive, self.partial = heads, groups, rotary, window, exclusive, partial
         self.norm = nn.RMSNorm(width, eps=1e-6) if before else nn.Identity()
         self.query = dense(width, width, bias=False)
         self.history = dense(width, 2 * groups * size, bias=False)
@@ -48,7 +48,9 @@ class RotaryAttention(nn.Module):
         k, v = (t.view(batch, steps, self.groups, -1).transpose(1, 2) for t in self.history(x).chunk(2, dim=-1))
         if self.level is not None:
             q, k = self.level[0](q), self.level[1](k)
-        if self.rotary:
+        if self.rotary and self.partial:  # only half of each vector marks the position
+            q, k = (torch.cat([rotate(a), b], dim=-1) for a, b in (q.chunk(2, dim=-1), k.chunk(2, dim=-1)))
+        elif self.rotary:
             q, k = rotate(q), rotate(k)
         k, v = (t.repeat_interleave(self.heads // self.groups, dim=1) for t in (k, v))
         near = None
@@ -517,7 +519,7 @@ def rotate(x):
     a, b = x[..., 0::2], x[..., 1::2]
     return ops.reshape(ops.stack([a * cos - b * sin, a * sin + b * cos], axis=-1), (-1, heads, steps, size))`,
   rotary: `
-def rotary_attention(width, heads, groups, rotary, gate, window=0, level=False, after=False, dense=layers.Dense, before=True, exclusive=False):
+def rotary_attention(width, heads, groups, rotary, gate, window=0, level=False, after=False, dense=layers.Dense, before=True, exclusive=False, partial=False):
     """Causal attention with rotary positions, where several heads share one key and value."""
     size = width // heads
 
@@ -532,7 +534,9 @@ def rotary_attention(width, heads, groups, rotary, gate, window=0, level=False, 
         k, v = (split(t, groups) for t in ops.split(dense(2 * groups * size, use_bias=False)(x), 2, axis=-1))
         if gate or level:
             q, k = layers.RMSNormalization(epsilon=1e-6)(q), layers.RMSNormalization(epsilon=1e-6)(k)
-        if rotary:
+        if rotary and partial:  # only half of each vector marks the position
+            q, k = (ops.concatenate([rotate(t[..., : size // 2]), t[..., size // 2 :]], axis=-1) for t in (q, k))
+        elif rotary:
             q, k = rotate(q), rotate(k)
         k, v = ops.repeat(k, heads // groups, axis=1), ops.repeat(v, heads // groups, axis=1)
         scores = ops.matmul(q, ops.transpose(k, (0, 1, 3, 2))) / size**0.5

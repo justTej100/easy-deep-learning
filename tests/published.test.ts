@@ -156,6 +156,27 @@ describe("published weight counts", () => {
     const layer = big(4096, "GroupedAttention", { heads: 32, groups: 32, level: true, after: true, before: false }) + big(4096, "FeedForward", { inner: 11008, style: "swiglu", after: true, before: false });
     expect((32 * layer + 2 * 100_352 * 4096 + 4096) / 1e9).toBeCloseTo(7.3, 1);
   });
+  it("DeepSeek-V3", () => {
+    const d = 7168;
+    const look = big(d, "RotaryLatentAttention", { heads: 128, latent: 512, size: 128, turn: 64, query: 1536 });
+    const experts = big(d, "MixtureOfExperts", { experts: 256, active: 8, inner: 2048, latent: 0 });
+    const total = 61 * look + 3 * big(d, "FeedForward", { inner: 18_432, style: "swiglu" }) + 58 * experts + 2 * 129_280 * d + d;
+    expect(total / 1e9).toBeCloseTo(671, 0);
+  });
+  it("Kimi K2", () => {
+    const d = 7168;
+    const look = big(d, "RotaryLatentAttention", { heads: 64, latent: 512, size: 128, turn: 64, query: 1536 });
+    const experts = big(d, "MixtureOfExperts", { experts: 384, active: 8, inner: 2048, latent: 0 });
+    expect((61 * look + big(d, "FeedForward", { inner: 18_432, style: "swiglu" }) + 60 * experts) / 1e12).toBeCloseTo(1.04, 1);
+  });
+  it("GLM-4.5", () => {
+    // The head size is 128, so 96 heads are wider than the 5,120 numbers that come in. Its table counts everything but the word tables.
+    const d = 5120;
+    const look = 2 * 96 * 128 * d + 2 * 8 * 128 * d;
+    const experts = big(d, "MixtureOfExperts", { experts: 160, active: 8, inner: 1536, latent: 0 });
+    expect((92 * look + 3 * big(d, "FeedForward", { inner: 12_288, style: "swiglu" }) + 90 * experts) / 1e9).toBeCloseTo(355, -1);
+  });
+  it("GLM-130B", () => expect(Math.round((big(12_288, "DeepNormStack", { layers: 70, heads: 96, inner: 32_768 }) + 150_528 * 12_288) / 1e10)).toBe(13));
   it("Ouro 1.4B", () => {
     // Word tables for reading and writing, and the little layer that decides when to stop.
     const body = big(2048, "LoopedTransformer", { layers: 24, heads: 16, inner: 5632 });

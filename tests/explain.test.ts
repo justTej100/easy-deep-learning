@@ -28,9 +28,13 @@ describe("explanations", () => {
   });
 });
 
+/** Layers too simple for a drawing of their inside. */
+const PLAIN: string[] = [
+];
+
 describe("drawings of what is inside", () => {
   const steps = (flow: Flow): string[] => flow.flatMap((part) => (typeof part === "string" ? [part] : [part.join, ...part.lanes.flatMap(steps)]));
-  const SINGLE = ["Input", "Output", "Captions", "LastStep", "Conv2d", "Conv1d", "Upsample", "PatchEmbed", "MaxPool2d", "AvgPool2d", "GlobalAvgPool", "GlobalMaxPool", "Flatten", "Reshape", "Linear", "Embedding", "PositionalEncoding", "LSTM", "GRU", "MultiheadAttention", "UpConv", "PixelShuffle", "LocalNorm", "Noise", "LearnedPosition", "RMSNorm", "ReLU", "LeakyReLU", "GELU", "SiLU", "SiTU", "Sigmoid", "Tanh", "Softmax", "Dropout", "BatchNorm", "LayerNorm", "Add", "Concat", "LoopBlock"];
+  const SINGLE = ["Input", ...PLAIN, "Output", "Captions", "LastStep", "Conv2d", "Conv1d", "Upsample", "PatchEmbed", "MaxPool2d", "AvgPool2d", "GlobalAvgPool", "GlobalMaxPool", "Flatten", "Reshape", "Linear", "Embedding", "PositionalEncoding", "LSTM", "GRU", "MultiheadAttention", "UpConv", "PixelShuffle", "LocalNorm", "Noise", "LearnedPosition", "RMSNorm", "ReLU", "LeakyReLU", "GELU", "SiLU", "SiTU", "Sigmoid", "Tanh", "Softmax", "Dropout", "BatchNorm", "LayerNorm", "Add", "Concat", "LoopBlock"];
   it("every block has one", () => expect(LAYER_TYPES.filter((t) => !SINGLE.includes(t) && !insideOf(t, LAYERS[t].defaults))).toEqual([]));
 
   it("is complete for every setting", () => {
