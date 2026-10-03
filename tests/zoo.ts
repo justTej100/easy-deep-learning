@@ -59,4 +59,6 @@ export const ZOO: Record<string, Project> = {
   image_patches: chain("cifar10", "conv 5 > patches 5 6 > gpt 1 2 8 > flatten"),
   folder_cnn: chain("images", "conv 4 > pool 4 > globalavg", { channels: 1, size: 32, classNames: ["cat", "dog", "owl"] }),
   text_frontier: chain("text", "embed 12 > dsmla 3 5 6 > dsa 2 4 7 16 > dsa 3 90 5 18 > nsa 3 1 4 2 3 > nsa 2 2 6 9 1 > deepnorm 2 3 11 > glmattention 3 1", { size: 21 }),
+  image_backbones: chain("cifar10", "conv 7 s2 > res2net 11 1 3 > res2net 11 1 3 > res2net 20 2 8 > sknet 12 1 3 > sknet 12 1 2 4 > sknet 9 2 1 3 > eca 9 > eca 13 2 > ecabottleneck 18 > ecabottleneck 18 > ecabottleneck 7 2"),
+  image_backbones_far: chain("cifar10", "conv 11 s3 > coordattention 11 2 > coordattention 14 7 2 > replk 9 > foldedreplk 7 > van 3 > inceptionnext 7 3 > inceptionnext 15 1 > nonlocal > fullnonlocal > universal 14 2 3 5 > universal 9 3 5 0 2 > universal 9 1 0 0 > universal 10 2 0 3 2 > globalmax"),
 };

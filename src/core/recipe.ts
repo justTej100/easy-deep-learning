@@ -114,6 +114,18 @@ word("dsa", "RotaryLatentAttention", ["heads", "pick", "latent", "size"], { pick
 word("nsa", "NativeSparseAttention", ["heads", "groups", "block", "keep", "recent"]);
 word("deepnorm", "DeepNormStack", ["layers", "heads", "inner"]);
 word("glmattention halfrotary", "GroupedAttention", ["heads", "groups"], { partial: true, level: true });
+word("res2net", "Res2NetBlock", ["filters", "stride", "parts"]);
+word("selectivekernel sknet", "SelectiveKernel", ["filters", "stride", "groups", "paths"]);
+word("eca ecanet", "ECABlock", ["filters", "stride"]);
+word("ecabottleneck", "ECABlock", ["filters", "stride"], { style: "bottleneck" });
+word("coordattention coordinate", "CoordBlock", ["filters", "expand", "stride"]);
+word("replk replknet", "RepLKBlock", ["kernel"]);
+word("foldedreplk", "RepLKBlock", ["kernel"], { small: false });
+word("van lka largekernel", "LargeKernelAttention", ["ratio"]);
+word("inceptionnext", "InceptionNeXtBlock", ["band", "ratio"]);
+word("universal uib", "UniversalBottleneck", ["filters", "expand", "start", "middle", "stride"]);
+word("nonlocal", "NonLocal");
+word("fullnonlocal", "NonLocal", [], { fewer: false });
 word("flatten", "Flatten");
 word("reshape", "Reshape", ["channels", "height", "width"]);
 word("dense linear fc", "Linear", ["units"]);

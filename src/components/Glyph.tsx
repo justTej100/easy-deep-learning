@@ -298,6 +298,26 @@ function BlockMark({ type, params, x, y, w, h }: { type: LayerType; params: Para
         </g>
       );
     }
+    case "Res2NetBlock":
+      // Pieces side by side, each handing its result to the next.
+      return <g>{range(4).map((i) => box(0.1 + i * 0.21, 0.62 - i * 0.16, 0.16, 0.22, i === 3 ? "g-solid" : "g-window"))}<path className="g-line" d={range(3).map((i) => `M${at(0.18 + i * 0.21, 0.62 - i * 0.16)} V${y + h * (0.55 - i * 0.16)} H${x + w * (0.31 + i * 0.21)}`).join(" ")} /></g>;
+    case "SelectiveKernel":
+      return <g>{box(0.12, 0.38, 0.22, 0.22, "g-solid")}{box(0.44, 0.26, 0.44, 0.44, "g-line")}<path className="g-line" d={`M${at(0.23, 0.68)} V${y + h * 0.86} H${x + w * 0.66} V${y + h * 0.78}`} /></g>;
+    case "ECABlock":
+      return <g>{range(5).map((i) => <circle key={i} className={i > 0 && i < 4 ? "g-solid" : "g-line"} cx={x + w * (0.14 + i * 0.18)} cy={y + h * 0.7} r={w * 0.055} />)}<path className="g-line" d={[1, 2, 3].map((i) => `M${at(0.14 + i * 0.18, 0.62)} L${at(0.5, 0.3)}`).join(" ")} /><circle className="g-solid" cx={x + w * 0.5} cy={y + h * 0.25} r={w * 0.07} /></g>;
+    case "CoordBlock":
+      return <g>{box(0.08, 0.52, 0.84, 0.13)}{box(0.56, 0.08, 0.13, 0.84)}{box(0.56, 0.52, 0.13, 0.13, "g-solid")}</g>;
+    case "RepLKBlock":
+      return <g>{box(0.08, 0.08, 0.84, 0.84)}{params.small ? box(0.38, 0.38, 0.24, 0.24, "g-solid") : null}</g>;
+    case "LargeKernelAttention":
+      return <g>{range(9).map((i) => <rect key={i} className={i === 4 ? "g-solid" : "g-window"} x={x + w * (0.12 + (i % 3) * 0.31)} y={y + h * (0.12 + Math.floor(i / 3) * 0.31)} width={w * 0.14} height={h * 0.14} rx={1} />)}</g>;
+    case "InceptionNeXtBlock":
+      return <g>{box(0.08, 0.7, 0.84, 0.13)}{box(0.68, 0.1, 0.13, 0.5)}{box(0.2, 0.2, 0.28, 0.28, "g-solid")}</g>;
+    case "UniversalBottleneck":
+      // Narrow, wide, narrow, with the two optional filters.
+      return <g><path className="g-line" d={`M${at(0.08, 0.36)} L${at(0.36, 0.14)} H${x + w * 0.64} L${at(0.92, 0.36)} V${y + h * 0.64} L${at(0.64, 0.86)} H${x + w * 0.36} L${at(0.08, 0.64)} Z`} />{Number(params.start) ? box(0.13, 0.42, 0.16, 0.16, "g-solid") : null}{Number(params.middle) ? box(0.42, 0.42, 0.16, 0.16, "g-solid") : null}</g>;
+    case "NonLocal":
+      return <g>{[[0.14, 0.18], [0.84, 0.14], [0.5, 0.36], [0.16, 0.84], [0.86, 0.8]].map(([u, v]) => <g key={`${u}`}><path className="g-line" d={`M${at(0.5, 0.56)} L${at(u, v)}`} /><circle className="g-solid" cx={x + w * u} cy={y + h * v} r={w * 0.045} /></g>)}<circle className="g-solid" cx={x + w * 0.5} cy={y + h * 0.56} r={w * 0.08} /></g>;
     case "AreaAttention": {
       const strips = Math.min(6, Math.max(1, Number(params.areas)));
       return (
@@ -421,6 +441,15 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
     case "ConvMixerBlock":
     case "PoolFormerBlock":
     case "AttentionCSP":
+    case "Res2NetBlock":
+    case "SelectiveKernel":
+    case "ECABlock":
+    case "CoordBlock":
+    case "RepLKBlock":
+    case "LargeKernelAttention":
+    case "InceptionNeXtBlock":
+    case "UniversalBottleneck":
+    case "NonLocal":
     case "AreaAttention":
     case "SwinBlock":
     case "PatchMerge":

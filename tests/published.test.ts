@@ -177,6 +177,35 @@ describe("published weight counts", () => {
     expect((92 * look + 3 * big(d, "FeedForward", { inner: 12_288, style: "swiglu" }) + 90 * experts) / 1e9).toBeCloseTo(355, -1);
   });
   it("GLM-130B", () => expect(Math.round((big(12_288, "DeepNormStack", { layers: 70, heads: 96, inner: 32_768 }) + 150_528 * 12_288) / 1e10)).toBe(13));
+  it("Res2Net-50", () => expect(weights(`${stem} > ${stages("res2net", [[256, 3], [512, 4], [1024, 6], [2048, 3]])} > globalavg`, 64) / 1e6).toBeCloseTo(25.7, 1));
+  it("SKNet-50", () => {
+    const body = [[256, 3], [512, 4], [1024, 6], [2048, 3]].map(([f, n], i) => Array.from({ length: n }, (_, j) => `sknet ${f} ${i && !j ? 2 : 1} 32`).join(" > ")).join(" > ");
+    expect(weights(`${stem} > ${body} > globalavg`, 64) / 1e6).toBeCloseTo(27.5, 1);
+  });
+  it("ECA-Net-50", () => {
+    // The paper counts about 80 weights on top of ResNet-50.
+    const extra = weights(`${stem} > ${stages("ecabottleneck", [[256, 3], [512, 4], [1024, 6], [2048, 3]])} > globalavg`, 64) - 25_557_032;
+    expect(extra).toBe(3 * 5 + 4 * 5 + 6 * 5 + 3 * 7);
+  });
+  it("RepLKNet-31B", () => {
+    const norm = "batchnorm > relu";
+    const down = (f: number) => `conv ${f} 1x1 > ${norm} > conv ${f} s2 g${f} > ${norm}`;
+    const body = [[128, 2, 31], [256, 2, 29], [512, 18, 27], [1024, 2, 13]].map(([f, n, k], i) => `${i ? `${down(f)} > ` : ""}${times(n, `replk ${k}`)}`).join(" > ");
+    expect(weights(`conv 128 s2 > ${norm} > conv 128 g128 > ${norm} > ${down(128)} > ${body} > batchnorm > globalavg`, 4096) / 1e6).toBeCloseTo(79.86, 1);
+  });
+  it("VAN-B0", () => {
+    const body = [[32, 3, 8], [64, 3, 8], [160, 5, 4], [256, 2, 4]].map(([f, n, r], i) => `conv ${f} ${i ? "3x3 s2" : "7x7 s4"} > batchnorm > ${times(n, `van ${r}`)}`).join(" > ");
+    expect(weights(`${body} > globalavg > layernorm`) / 1e6).toBeCloseTo(4.1, 1);
+  });
+  it("InceptionNeXt-T", () => {
+    const body = [[96, 3, 4], [192, 3, 4], [384, 9, 4], [768, 3, 3]].map(([f, n, r], i) => `${i ? `batchnorm > conv ${f} 2x2 s2 pad0` : "conv 96 4x4 s4 pad0 > batchnorm"} > ${times(n, `inceptionnext 11 ${r}`)}`).join(" > ");
+    expect(weights(`${body} > globalavg > dense 2304 > gelu > layernorm`) / 1e6).toBeCloseTo(28, 0);
+  });
+  it("MobileNetV4 small", () => {
+    const body = ["96 3 5 5 2", ...Array(4).fill("96 2 0 3"), "96 4 3 0", "128 6 3 3 2", "128 4 5 5", "128 4 0 5", "128 3 0 5", "128 4 0 3", "128 4 0 3"].map((b) => `universal ${b}`).join(" > ");
+    const conv = (text: string) => `conv ${text} > batchnorm > relu`;
+    expect(weights(`${conv("32 s2")} > ${conv("32 s2")} > ${conv("32 1x1")} > ${conv("96 s2")} > ${conv("64 1x1")} > ${body} > ${conv("960 1x1")} > globalavg > dense 1280 > batchnorm`) / 1e6).toBeCloseTo(3.8, 1);
+  });
   it("Ouro 1.4B", () => {
     // Word tables for reading and writing, and the little layer that decides when to stop.
     const body = big(2048, "LoopedTransformer", { layers: 24, heads: 16, inner: 5632 });

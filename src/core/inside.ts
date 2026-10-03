@@ -99,6 +99,36 @@ const INSIDE: Partial<Record<LayerType, Lane | ((p: Params, same: boolean) => La
   ],
   NativeSparseAttention: (p) => [plus("Normalize > Make questions, keys and values", split("Add", `One summary per ${p.block} steps > Skim them all`, `Pick the ${p.keep} best block${p.keep === 1 ? "" : "s"} > Read them in full`, `Read the last ${p.recent} step${p.recent === 1 ? "" : "s"}`), "Each part has its own gate")],
   DeepNormStack: (p) => [split("Add", "Look back, with rotary positions", `Turn up by ${Math.sqrt(2 * Number(p.layers)).toFixed(1)}`), "Normalize", split("Add", `Gated dense, ${p.inner} wide`, `Turn up by ${Math.sqrt(2 * Number(p.layers)).toFixed(1)}`), "Normalize", ...optional(Number(p.layers) > 1, `Repeat for ${p.layers} layers`)],
+  Res2NetBlock: (p, same) => [
+    split("Add", [`1×1 filters > Cut into ${p.parts} pieces`, split("Stack", `Filter ${Number(p.parts) - 1} piece${p.parts === 2 ? "" : "s"}, 3×3 each${same ? ", adding the result before it" : ""}`, same ? "Keep the last piece" : "Average the last piece"), "1×1 filters"], shortcut(same)),
+    "ReLU",
+  ],
+  SelectiveKernel: (p, same) => [
+    split("Add", ["1×1 filters, half the channels", split("Weigh and add", ...Array.from({ length: Number(p.paths) }, (_, i) => `${3 + 2 * i}×${3 + 2 * i} filters`), "Add up > Average each channel > Dense > Softmax: how much of each size"), "1×1 filters"], shortcut(same)),
+    "ReLU",
+  ],
+  ECABlock: (p, same) => [
+    split("Add", [p.style === "bottleneck" ? "1×1 filters, fewer channels > 3×3 filters > 1×1 filters, more channels" : "3×3 filters > 3×3 filters", split("Multiply", "Average each channel > Blend with neighboring channels > Sigmoid", "")], shortcut(same)),
+    "ReLU",
+  ],
+  CoordBlock: (p, same) => {
+    const steps = [`1×1 filters, ${p.expand}× wider > One 3×3 filter per channel`, split("Multiply", "Average each row > Dense, narrow and back > Sigmoid", "Average each column > Dense, narrow and back > Sigmoid", ""), "1×1 filters, narrow again"];
+    return same ? [plus(...steps)] : steps;
+  },
+  RepLKBlock: (p) => [
+    plus("Batch norm > 1×1 filters > ReLU", ...(p.small ? [split("Add", `One ${p.kernel}×${p.kernel} filter per channel`, "One 5×5 filter per channel")] : [`One ${p.kernel}×${p.kernel} filter per channel`]), "ReLU > 1×1 filters"),
+    plus("Batch norm > 1×1 filters, 4× wider > GELU > 1×1 filters"),
+  ],
+  LargeKernelAttention: (p) => [
+    plus("Batch norm > 1×1 filters > GELU", split("Multiply", "One 5×5 filter per channel > One 7×7 filter per channel, every third pixel > 1×1 filters", ""), "1×1 filters > Volume dial per channel"),
+    plus(`Batch norm > 1×1 filters, ${p.ratio}× wider > One 3×3 filter per channel > GELU > 1×1 filters > Volume dial per channel`),
+  ],
+  InceptionNeXtBlock: (p) => [plus(split("Stack", "", "3×3 filter", `1×${p.band} filter`, `${p.band}×1 filter`), `Batch norm > 1×1 filters, ${p.ratio}× wider > GELU > 1×1 filters > Volume dial per channel`)],
+  UniversalBottleneck: (p, same) => {
+    const steps = [...optional(Number(p.start), `One ${p.start}×${p.start} filter per channel`), `1×1 filters, ${p.expand}× wider`, ...optional(Number(p.middle), `One ${p.middle}×${p.middle} filter per channel`), "1×1 filters, narrow again"];
+    return same ? [plus(...steps)] : steps;
+  },
+  NonLocal: (p) => [plus(split("Compare every spot", "Make questions", [...optional(p.fewer, "Halve the picture"), "Make keys and values"]), "Softmax: how much of each > Add up the values > 1×1 filters > Batch norm")],
   Match: [split("Compare", "Data > Scale to length 1", "Captions > Scale to length 1"), "Multiply by a learned sharpness"],
   PatchMerge: "Normalize > Join every 2×2 pixels",
   SwinBlock: (p) => [plus(p.grid ? `Normalize > Group ${p.window}×${p.window} pixels spread over the picture > Attention inside each group` : `Normalize > ${p.shift ? "Slide the picture half a window > " : ""}Cut into ${p.window}×${p.window} windows > Attention inside each window${p.shift ? " > Slide back" : ""}`), DENSE_PART],
