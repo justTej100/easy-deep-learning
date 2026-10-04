@@ -318,6 +318,18 @@ function BlockMark({ type, params, x, y, w, h }: { type: LayerType; params: Para
       return <g><path className="g-line" d={`M${at(0.08, 0.36)} L${at(0.36, 0.14)} H${x + w * 0.64} L${at(0.92, 0.36)} V${y + h * 0.64} L${at(0.64, 0.86)} H${x + w * 0.36} L${at(0.08, 0.64)} Z`} />{Number(params.start) ? box(0.13, 0.42, 0.16, 0.16, "g-solid") : null}{Number(params.middle) ? box(0.42, 0.42, 0.16, 0.16, "g-solid") : null}</g>;
     case "NonLocal":
       return <g>{[[0.14, 0.18], [0.84, 0.14], [0.5, 0.36], [0.16, 0.84], [0.86, 0.8]].map(([u, v]) => <g key={`${u}`}><path className="g-line" d={`M${at(0.5, 0.56)} L${at(u, v)}`} /><circle className="g-solid" cx={x + w * u} cy={y + h * v} r={w * 0.045} /></g>)}<circle className="g-solid" cx={x + w * 0.5} cy={y + h * 0.56} r={w * 0.08} /></g>;
+    case "SegFormerStage":
+      return <g>{box(0.08, 0.3, 0.12, 0.12, "g-solid")}{range(4).map((i) => box(0.52 + (i % 2) * 0.2, 0.3 + Math.floor(i / 2) * 0.2, 0.17, 0.17))}{range(4).map((i) => <path key={i} className="g-line" d={`M${at(0.2, 0.36)} L${at(0.52 + (i % 2) * 0.2, 0.38 + Math.floor(i / 2) * 0.2)}`} />)}</g>;
+    case "MobileViTBlock":
+      return <g>{range(4).map((i) => box(0.12 + (i % 2) * 0.42, 0.12 + Math.floor(i / 2) * 0.42, 0.34, 0.34, "g-line"))}{range(4).map((i) => box(0.12 + (i % 2) * 0.42, 0.12 + Math.floor(i / 2) * 0.42, 0.15, 0.15, "g-solid"))}<path className="g-line" d={`M${at(0.27, 0.2)} H${x + w * 0.54} M${at(0.2, 0.27)} V${y + h * 0.54} M${at(0.27, 0.27)} L${at(0.54, 0.54)}`} /></g>;
+    case "AttentionGate":
+      return <g><path className="g-line" d={`M${at(0.08, 0.5)} H${x + w * 0.4} M${at(0.6, 0.5)} H${x + w * 0.92} M${at(0.5, 0.95)} V${y + h * 0.72}`} />{box(0.4, 0.12, 0.2, 0.26, "g-solid")}{box(0.4, 0.62, 0.2, 0.26, "g-solid")}</g>;
+    case "Codebook":
+      return <g>{range(16).map((i) => <rect key={i} className="g-solid" opacity={[1, 0.25, 0.6, 0.25, 0.6, 1, 0.25, 0.6, 0.25, 0.25, 1, 1, 0.6, 0.25, 0.6, 1][i]} x={x + w * (0.12 + (i % 4) * 0.195)} y={y + h * (0.12 + Math.floor(i / 4) * 0.195)} width={w * 0.165} height={h * 0.165} rx={1} />)}</g>;
+    case "ResidualGroup":
+      return <g>{[0.12, 0.42, 0.72].map((u) => <g key={u}>{box(u, 0.56, 0.16, 0.16, "g-solid")}<path className="g-line" d={`M${at(u - 0.05, 0.64)} C${at(u, 0.36)} ${at(u + 0.16, 0.36)} ${at(u + 0.21, 0.64)}`} /></g>)}<path className="g-line" d={`M${at(0.06, 0.64)} C${at(0.06, 0.02)} ${at(0.94, 0.02)} ${at(0.94, 0.64)}`} /></g>;
+    case "RestormerBlock":
+      return <g>{[0.14, 0.34, 0.54, 0.74].map((u, i) => box(u, 0.14, 0.13, 0.72, i % 2 ? "g-line" : "g-solid"))}<path className="g-line" d={`M${at(0.2, 0.1)} C${at(0.3, -0.04)} ${at(0.5, -0.04)} ${at(0.6, 0.1)}`} /></g>;
     case "AreaAttention": {
       const strips = Math.min(6, Math.max(1, Number(params.areas)));
       return (
@@ -450,6 +462,12 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
     case "InceptionNeXtBlock":
     case "UniversalBottleneck":
     case "NonLocal":
+    case "SegFormerStage":
+    case "MobileViTBlock":
+    case "AttentionGate":
+    case "Codebook":
+    case "ResidualGroup":
+    case "RestormerBlock":
     case "AreaAttention":
     case "SwinBlock":
     case "PatchMerge":
@@ -563,6 +581,34 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
         <g>
           {range(3).map((i) => <rect key={i} className="g-sheet" x={CX - 34} y={CY - 32 + i * 24} width={42} height={16} rx={4} />)}
           {range(3).map((i) => <path key={i} className="g-line g-thick" d={`M${CX - 13} ${CY - 38 + i * 24} H${CX + 24} a6 6 0 0 1 6 6 v${10} a6 6 0 0 1 -6 6 H${CX - 13}`} />)}
+        </g>
+      );
+    case "TalkingHeads":
+      // Heads that pass notes to each other.
+      return (
+        <g>
+          {range(3).map((i) => <circle key={i} className={i === 1 ? "g-solid" : "g-hollow"} cx={CX - 34 + i * 34} cy={CY - 14} r={9} />)}
+          {range(2).map((i) => <path key={i} className="g-line g-thick" d={`M${CX - 24 + i * 34} ${CY - 14} h14`} />)}
+          {range(7).map((i) => <rect key={i} className="g-hollow" x={CX - 46 + i * 13.4} y={CY + 18} width={10.5} height={12} rx={2} />)}
+          {range(3).map((i) => <path key={i} className="g-line" d={`M${CX - 34 + i * 34} ${CY - 4} L${CX - 34 + i * 34} ${CY + 16}`} />)}
+        </g>
+      );
+    case "ClassAttention":
+      // One vector asks all the tiles.
+      return (
+        <g>
+          {range(9).map((i) => <rect key={i} className="g-hollow" x={CX - 48 + (i % 3) * 15} y={CY - 21 + Math.floor(i / 3) * 15} width={12} height={12} rx={2} />)}
+          {range(3).map((i) => <path key={i} className="g-line" d={`M${CX + 26} ${CY} L${CX - 4} ${CY - 15 + i * 15}`} />)}
+          <rect className="g-solid" x={CX + 27} y={CY - 24} width={13} height={48} rx={3} />
+        </g>
+      );
+    case "LatentReader":
+      // Three vectors read a long row.
+      return (
+        <g>
+          {range(13).map((i) => <rect key={i} className="g-hollow" x={CX - 49 + i * 7.6} y={CY + 18} width={5.6} height={14} rx={1.5} />)}
+          {range(3).map((i) => <rect key={i} className="g-solid" x={CX - 27 + i * 21} y={CY - 30} width={12} height={18} rx={2.5} />)}
+          {range(9).map((i) => <path key={i} className="g-line" d={`M${CX - 21 + Math.floor(i / 3) * 21} ${CY - 11} L${CX - 46 + i * 11.4} ${CY + 16}`} />)}
         </g>
       );
     case "Canon":

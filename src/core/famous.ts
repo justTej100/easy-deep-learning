@@ -79,6 +79,12 @@ const sideBySide = (i: number): Node[] => [
 const denoise = (times: number): Node[] =>
   Array.from({ length: times }, (_, i): Node[] => [[`conv${i}`, "Conv2d", { filters: 48 }], [`norm${i}`, "BatchNorm"], [`act${i}`, "ReLU"]]).flat();
 
+/** A U-Net whose copies across pass through a gate, steered by the maps that come up from below. */
+const gatedUnet: Node[] = unet.flatMap(([id, type, params]): Node[] => {
+  if (type === "Conv2d") return [[id, type, params], [`${id}_norm`, "BatchNorm"]];
+  if (id === "join2") return [["gate2", "AttentionGate", { inner: 16 }], [id, type, params]];
+  return id === "join1" ? [["gate1", "AttentionGate", { inner: 8 }], [id, type, params]] : [[id, type, params]];
+});
 const NETWORKS: Famous[] = [
   {
     id: "lenet",
@@ -1200,6 +1206,115 @@ const NETWORKS: Famous[] = [
     training: { ...PHOTOS, lr: 0.002 },
     recipe: "conv 32 > batchnorm > relu > universal 48 3 5 5 2 > universal 48 2 0 3 > universal 48 4 3 0 > universal 96 6 3 3 2 > universal 96 4 5 5 > universal 96 4 0 5 > universal 96 4 0 3 > conv 256 1x1 > batchnorm > relu > globalavg",
     about: { year: 2024, family: "Vision", original: "3.8 million", source: "https://arxiv.org/abs/2404.10518", mini: "Seven of eleven blocks at about two thirds of the width, with fewer size reductions for 32×32 photos. The size is that of the small version." },
+  },
+  {
+    id: "denoising-autoencoder",
+    name: "Denoising Autoencoder",
+    blurb: "Learns what digits look like by repairing damaged ones.",
+    data: { id: "digits" },
+    training: { lr: 0.001, batchSize: 64, epochs: 8 },
+    recipe: "flatten > noise 0.5 > dense 500 > sigmoid > rebuild",
+    about: { year: 2008, family: "Vision", original: "varies", source: "https://icml.cc/imls/conferences/2008/papers/592.pdf", mini: "One layer, trained on its own. The original set random pixels to zero; this one adds grain. The original also stacked several and then trained them to name digits." },
+  },
+  {
+    id: "vq-vae",
+    name: "VQ-VAE",
+    blurb: "Turns a photo into a small grid of code numbers and back.",
+    data: { id: "cifar10" },
+    training: PHOTOS,
+    recipe: "conv 64 4x4 s2 pad1 > relu > conv 64 4x4 s2 pad1 > relu > conv 64 > residual 64 > conv 32 1x1 > batchnorm > codebook 256 > conv 64 > residual 64 > upconv 64 2 > relu > upconv 32 2 > relu > rebuild",
+    about: { year: 2017, family: "Vision", original: "varies", source: "https://arxiv.org/abs/1711.00937", mini: "One residual block on each side instead of two, and 256 codes instead of 512. The codes follow a running average, which the paper offers as an option. The extra loss that ties the first half to its codes is left out; a batch norm keeps the two close instead." },
+  },
+  {
+    id: "attention-unet",
+    name: "Attention U-Net",
+    blurb: "A U-Net with guards on its shortcuts.",
+    data: { id: "digits" },
+    training: { lr: 0.001, batchSize: 64, epochs: 5 },
+    nodes: gatedUnet,
+    paths: ["down2_rb>gate2", "down1_rb>gate1", `input>${run(gatedUnet)}>output`, "up2>join2", "up1>join1"],
+    goal: "rebuild",
+    about: { year: 2018, family: "Vision", original: "varies", source: "https://arxiv.org/abs/1804.03999", mini: "Two levels instead of four, on flat pictures instead of 3D scans. The gates are steered by the deeper maps after they were enlarged; the paper uses them at their small size. The original outlines organs; this one cleans up noisy digits." },
+  },
+  {
+    id: "rcan",
+    name: "RCAN",
+    blurb: "Sharpens small pictures with skips inside skips.",
+    data: { id: "cifar10" },
+    training: PHOTOS,
+    nodes: [
+      ["small", "AvgPool2d", { size: 2, stride: 2 }],
+      ["start", "Conv2d", { filters: 48 }],
+      ["group1", "ResidualGroup", { blocks: 3, ratio: 16 }],
+      ["group2", "ResidualGroup", { blocks: 3, ratio: 16 }],
+      ["end", "Conv2d", { filters: 48 }],
+      ["join", "Add"],
+      ["widen", "Conv2d", { filters: 192 }],
+      ["grow", "PixelShuffle", { scale: 2 }],
+      ["draw", "Conv2d", { filters: 3 }],
+    ],
+    paths: ["input>small>start>group1>group2>end>join>widen>grow>draw>output", "start>join"],
+    goal: "rebuild",
+    about: { year: 2018, family: "Vision", original: "16 million", source: "https://arxiv.org/abs/1807.02758", mini: "2 groups of 3 blocks instead of 10 groups of 20, and 48 filters instead of 64. The average pool in front makes the small picture it has to sharpen. One extra 1×1 filter at the end." },
+  },
+  {
+    id: "perceiver",
+    name: "Perceiver",
+    blurb: "A few learned vectors read every single pixel.",
+    data: { id: "digits" },
+    training: { lr: 0.001, batchSize: 64, epochs: 10 },
+    recipe: "patches 1 32 > learnedpos > latentreader 32 96 4 2 2 > layernorm > globalavg",
+    about: { year: 2021, family: "Vision", original: "44.9 million", source: "https://arxiv.org/abs/2103.03206", mini: "32 vectors instead of 512, and 2 rounds of 2 layers instead of 8 rounds of 6. Learns where each pixel is instead of describing its place with waves. All rounds share their weights; in the original the first reading has its own." },
+  },
+  {
+    id: "cait",
+    name: "CaiT",
+    blurb: "Look first, answer later: a vision transformer that can go deep.",
+    data: { id: "cifar10" },
+    training: PHOTOS,
+    recipe: `patches 4 96 > learnedpos > ${repeat(4, "talkingheads 4 384")} > classattention 2 4 384 > layernorm`,
+    about: { year: 2021, family: "Vision", original: "12 million", source: "https://arxiv.org/abs/2103.17239", mini: "Four layers and two that collect the answer, instead of 24 and two, at half the width. The count is for the smallest one, CaiT-XXS-24." },
+  },
+  {
+    id: "segformer",
+    name: "SegFormer",
+    blurb: "Every spot looks at a smaller copy of the picture.",
+    data: { id: "cifar10" },
+    training: PHOTOS,
+    recipe: "segformer 32 1 4 2 2 > segformer 64 2 2 2 2 > segformer 128 4 1 2 2 > globalavg",
+    about: { year: 2021, family: "Vision", original: "3.7 million", source: "https://arxiv.org/abs/2105.15203", mini: "Three stages instead of four, with smaller steps for 32×32 photos. It names the picture, as the original does in its first round of training. The part that outlines objects is left out. The count is for the smallest one, B0." },
+  },
+  {
+    id: "mobilevit",
+    name: "MobileViT",
+    blurb: "Filters for what is near, attention for what is far, small enough for a phone.",
+    data: { id: "cifar10" },
+    training: PHOTOS,
+    recipe: "conv 16 > batchnorm > silu > siluinverted 32 2 3 2 > mobilevit 64 4 128 2 > siluinverted 48 2 3 2 > mobilevit 80 4 160 3 > siluinverted 64 2 3 1 > conv 256 1x1 > batchnorm > silu > globalavg",
+    about: { year: 2021, family: "Vision", original: "5.6 million", source: "https://arxiv.org/abs/2110.02178", mini: "Two MobileViT blocks instead of three, and fewer steps that shrink the picture, since the photos are small." },
+  },
+  {
+    id: "restormer",
+    name: "Restormer",
+    blurb: "Repairs photos by letting colors and features compare notes, not pixels.",
+    data: { id: "cifar10" },
+    training: PHOTOS,
+    nodes: [
+      ["noise", "Noise", { amount: 0.3 }],
+      ["start", "Conv2d", { filters: 24 }],
+      ["left", "RestormerBlock", { heads: 1, layers: 1 }],
+      ["down", "Conv2d", { filters: 48, kernel: 2, stride: 2, padding: 0 }],
+      ["bottom", "RestormerBlock", { heads: 2, layers: 2 }],
+      ["widen", "Conv2d", { filters: 96 }],
+      ["up", "PixelShuffle", { scale: 2 }],
+      ["join", "Concat"],
+      ["right", "RestormerBlock", { heads: 1, layers: 1 }],
+      ["end", "Conv2d", { filters: 3 }],
+      ["clean", "Add"],
+    ],
+    paths: ["input>noise>start>left>down>bottom>widen>up>join>right>end>clean>output", "left>join", "noise>clean"],
+    goal: "rebuild",
+    about: { year: 2021, family: "Vision", original: "26.1 million", source: "https://arxiv.org/abs/2111.09881", mini: "One level down instead of three, and 4 blocks instead of 44. Shrinks with a plain filter instead of rearranging pixels. One extra 1×1 filter at the end." },
   },
 ];
 

@@ -206,6 +206,37 @@ describe("published weight counts", () => {
     const conv = (text: string) => `conv ${text} > batchnorm > relu`;
     expect(weights(`${conv("32 s2")} > ${conv("32 s2")} > ${conv("32 1x1")} > ${conv("96 s2")} > ${conv("64 1x1")} > ${body} > ${conv("960 1x1")} > globalavg > dense 1280 > batchnorm`) / 1e6).toBeCloseTo(3.8, 1);
   });
+  /** The same for a layer that works on feature maps. */
+  const onMaps = (c: number, type: LayerType, params: Params) => LAYERS[type].params([{ shape: [c, 64, 64] }], { ...LAYERS[type].defaults, ...params }, netContext(resolveData({ id: "cifar10" })));
+  it("SegFormer MiT-B1, the part that sees", () => {
+    const body = "segformer 64 1 8 2 4 7 > segformer 128 2 4 2 2 3 > segformer 320 5 2 2 2 3 > segformer 512 8 1 2 2 3";
+    // The paper gives 13.1 million, cut off after one digit.
+    expect(Math.floor((weights(`${body} > globalavg`) - 513_000) / 1e5) / 10).toBe(13.1);
+  });
+  it("Perceiver", () => {
+    // The first reading has its own weights. Pixels come with 258 numbers that describe their place.
+    const reader = (layers: number) => LAYERS.LatentReader.params([{ shape: [50_176, 261] }], { latents: 512, dim: 1024, heads: 8, layers, rounds: 8 }, netContext(resolveData({ id: "cifar10" })));
+    const read = reader(1) - (reader(2) - reader(1)) - 512 * 1024;
+    expect((reader(6) + read + 2 * 1024 + 1_025_000) / 1e6).toBeCloseTo(44.9, 1);
+  });
+  it("CaiT-XXS-24", () => expect(weights(`patches 16 192 > learnedpos > ${times(24, "talkingheads 4 768")} > classattention 2 4 768 > layernorm`)).toBe(11_956_264));
+  it("MobileViT-XXS", () => {
+    const start = "conv 16 s2 > batchnorm > silu > siluinverted 16 2 3 1 > siluinverted 24 2 3 2 > siluinverted 24 2 3 1 > siluinverted 24 2 3 1";
+    const rest = "siluinverted 48 2 3 2 > mobilevit 64 4 128 2 > siluinverted 64 2 3 2 > mobilevit 80 4 160 4 > siluinverted 80 2 3 2 > mobilevit 96 4 192 3";
+    expect(weights(`${start} > ${rest} > conv 320 1x1 > batchnorm > silu > globalavg`, 16 + 320)).toBe(1_272_024);
+  });
+  it("RCAN ×4, given as 16 million", () => {
+    const conv = (i: number, o: number) => 9 * i * o + o;
+    const body = 10 * onMaps(64, "ResidualGroup", { blocks: 20, ratio: 16 });
+    expect((body + conv(3, 64) + conv(64, 64) + 2 * conv(64, 256) + conv(64, 3)) / 1e6).toBeCloseTo(15.6, 1);
+  });
+  it("Restormer", () => {
+    const blocks = [[48, 1, 4], [96, 2, 6], [192, 4, 6], [384, 8, 8], [192, 4, 6], [96, 2, 6], [96, 1, 4], [96, 1, 4]];
+    const body = blocks.reduce((sum, [d, heads, layers]) => sum + onMaps(d, "RestormerBlock", { heads, layers }), 0);
+    // Filters that change the size: half the channels on the way down, twice as many on the way up.
+    const sizes = 9 * [48, 96, 192].reduce((sum, d) => sum + (d * d) / 2, 0) + 9 * [96, 192, 384].reduce((sum, d) => sum + 2 * d * d, 0);
+    expect((body + sizes + 384 * 192 + 192 * 96 + 9 * 3 * 48 + 9 * 96 * 3) / 1e6).toBeCloseTo(26.13, 2);
+  });
   it("Ouro 1.4B", () => {
     // Word tables for reading and writing, and the little layer that decides when to stop.
     const body = big(2048, "LoopedTransformer", { layers: 24, heads: 16, inner: 5632 });

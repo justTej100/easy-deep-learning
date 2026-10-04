@@ -129,6 +129,42 @@ const INSIDE: Partial<Record<LayerType, Lane | ((p: Params, same: boolean) => La
     return same ? [plus(...steps)] : steps;
   },
   NonLocal: (p) => [plus(split("Compare every spot", "Make questions", [...optional(p.fewer, "Halve the picture"), "Make keys and values"]), "Softmax: how much of each > Add up the values > 1×1 filters > Batch norm")],
+  SegFormerStage: (p) => [
+    `${p.kernel}×${p.kernel} filters${Number(p.stride) > 1 ? `, ${p.stride} pixels apart` : ""} > Normalize`,
+    plus(Number(p.shrink) > 1 ? `Normalize > Make a copy ${p.shrink}× smaller > Every spot looks at the copy` : "Normalize > Every spot looks at every spot"),
+    plus("Normalize > Dense, 4× wider > One 3×3 filter per channel > GELU > Dense, back to size"),
+    ...optional(Number(p.layers) > 1, `Repeat ${p.layers} times`),
+    "Normalize",
+  ],
+  TalkingHeads: (p) => [
+    plus("Normalize > Compare every tile with every tile > Heads share their scores > Softmax: how much of each > Heads share again > Add up the values > Volume dial per channel"),
+    plus(`Normalize > Dense, ${p.inner} wide > GELU > Dense, back to size > Volume dial per channel`),
+  ],
+  ClassAttention: (p) => [
+    "Start with one learned vector",
+    plus("Normalize > Look at itself and all tiles > Add up the values > Volume dial per channel"),
+    plus(`Normalize > Dense, ${p.inner} wide > GELU > Dense, back to size > Volume dial per channel`),
+    ...optional(Number(p.layers) > 1, `Repeat ${p.layers} times, with the same tiles`),
+  ],
+  MobileViTBlock: (p) => [
+    split("Stack", `3×3 filters > 1×1 filters, to ${p.dim} channels > Cut into ${p.patch}×${p.patch} tiles > Transformer, ${p.layers} layer${p.layers === 1 ? "" : "s"} > Put the tiles back > 1×1 filters`, ""),
+    "3×3 filters",
+  ],
+  AttentionGate: (p) => [split("Multiply", [split("Add", `Detailed maps > ${p.inner} filters, to the small size`, `Guide > ${p.inner} 1×1 filters`), "ReLU > One 1×1 filter > Sigmoid: how much gets through > Grow to full size"], "Detailed maps"), "1×1 filters > Batch norm"],
+  Codebook: (p) => [`Compare with all ${p.codes} codes > Pick the closest > Put that code in its place`],
+  ResidualGroup: (p) => [plus(plus("3×3 filters > ReLU > 3×3 filters > Turn channels up or down"), ...optional(Number(p.blocks) > 1, `Repeat ${p.blocks} times`), "3×3 filters")],
+  RestormerBlock: (p) => [
+    plus("Normalize > 1×1 filters > One 3×3 filter per channel > Every channel looks at every channel > 1×1 filters"),
+    plus("Normalize", split("Multiply", "1×1 filters > One 3×3 filter per channel > GELU", "1×1 filters > One 3×3 filter per channel"), "1×1 filters"),
+    ...optional(Number(p.layers) > 1, `Repeat ${p.layers} times`),
+  ],
+  LatentReader: (p) => [
+    `Start with ${p.latents} learned vector${p.latents === 1 ? "" : "s"}`,
+    plus("Normalize > Look at every step of the input"),
+    plus(`Normalize > Dense, ${p.dim} wide > GELU > Dense`),
+    `Transformer among the vectors, ${p.layers} layer${p.layers === 1 ? "" : "s"}`,
+    ...optional(Number(p.rounds) > 1, `Read again with the same weights, ${p.rounds} rounds`),
+  ],
   Match: [split("Compare", "Data > Scale to length 1", "Captions > Scale to length 1"), "Multiply by a learned sharpness"],
   PatchMerge: "Normalize > Join every 2×2 pixels",
   SwinBlock: (p) => [plus(p.grid ? `Normalize > Group ${p.window}×${p.window} pixels spread over the picture > Attention inside each group` : `Normalize > ${p.shift ? "Slide the picture half a window > " : ""}Cut into ${p.window}×${p.window} windows > Attention inside each window${p.shift ? " > Slide back" : ""}`), DENSE_PART],

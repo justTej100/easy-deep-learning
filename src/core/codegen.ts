@@ -6,6 +6,7 @@ import { MIXING_KERAS, MIXING_TORCH } from "./mixingCode";
 import { FRONTIER_KERAS, FRONTIER_TORCH } from "./frontierCode";
 import { RECENT_KERAS, RECENT_TORCH } from "./recentCode";
 import { BACKBONES_KERAS, BACKBONES_TORCH } from "./backbonesCode";
+import { PICTURES_KERAS, PICTURES_TORCH } from "./picturesCode";
 import { VISION_KERAS, VISION_TORCH } from "./visionCode";
 import { detectData, detectTools, textData, writeTool } from "./tasks";
 import type { Project } from "./types";
@@ -296,6 +297,7 @@ const TORCH_HELPERS: Record<string, string> = {
   ...RECENT_TORCH,
   ...FRONTIER_TORCH,
   ...BACKBONES_TORCH,
+  ...PICTURES_TORCH,
   ...LLM_TORCH,
   conv_block: `
 def conv_block(inputs, outputs, kernel=1, stride=1):
@@ -455,6 +457,7 @@ const KERAS_HELPERS: Record<string, string> = {
   ...RECENT_KERAS,
   ...FRONTIER_KERAS,
   ...BACKBONES_KERAS,
+  ...PICTURES_KERAS,
   ...LLM_KERAS,
   positions: `
 def positions(length, width):
