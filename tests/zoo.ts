@@ -66,4 +66,9 @@ export const ZOO: Record<string, Project> = {
   text_look_back: chain("text", "embed 12 > alibi 3 > alibi 6 > sparseattention 3 5 > stridedattention 2 4 > longformer 1 3 2 > performer 3 7 > performer 2 9 > primer 2 > squaredffn 7 > sphereattention 3 > sphereffn 5 > aft 4 3 > aft 0 2 > rmsnorm", { size: 21 }),
   text_look_ahead: chain("reviews", "embed 12 > linformer 3 5 > linformer 2 1 > albert 3 2 7 > albert 1 3 9 > globalavg"),
   series_look_back: chain("waves", "dense 8 > alibi 2 > sparseattention 1 6 > aft 50 5 > linformer 4 3 > sphereattention 2 > globalavg"),
+  text_memory_blocks: chain("text", "embed 12 > mingru > minlstm > lru 5 > qrnn 9 3 > qrnn 10 1 > rwkv4 7 > hungryhippo 3 2 > hungryhippo 2 1 > productmemory 3 6 5 4 > productmemory 1 2 1 1 > maxout 7 3 > maxout 6 1 > firstsine 9 4 > sine 5 30", { size: 21 }),
+  reviews_attention_pool: chain("reviews", "embed 6 > qrnn 7 2 > attentionpool 5"),
+  points_waves: chain("spiral", "firstsine 9 5 > sine 7 > maxout 5 2"),
+  image_capsules: chain("cifar10", "conv 12 5x5 s2 > capsules 5 7 4 3 > attentionpool 3"),
+  image_capsules_once: chain("fashion", "conv 6 5x5 s2 pad0 > capsules 3 4 3 1 > flatten"),
 };

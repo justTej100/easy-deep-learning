@@ -255,6 +255,18 @@ describe("published weight counts", () => {
     const layer = big(2048, "GroupedAttention", { heads: 16, groups: 4 }) + big(2048, "FeedForward", { inner: 11_008, style: "swiglu" });
     expect(36 * layer + 128_256 * 2048 + 2048).toBe(3_075_098_624);
   });
+  it("RWKV-4 169M", () => {
+    // Reading and writing tables, a norm after reading and one before writing. 169 million is how the model is named.
+    const total = 12 * big(768, "RWKV4Block", { inner: 3072 }) + 2 * 50_277 * 768 + 4 * 768;
+    expect(total / 1e6).toBeCloseTo(169.3, 1);
+  });
+  it("CapsNet", () => {
+    // 6.8 million in the paper, without the part that redraws the digit.
+    const total = analyze(buildChain(parseRecipe("conv 256 9x9 pad0 > relu > conv 256 9x9 s2 pad0 > capsules 10 16 8 3").layers, { name: "t", data: cleanData({ id: "digits" }) }));
+    expect(total.info.get("output")!.ins.length).toBe(1);
+    const reader = 16 * 10 + 10;
+    expect(Math.abs(total.totalParams - reader) / 1e6).toBeCloseTo(6.8, 1);
+  });
   it("Ouro 1.4B", () => {
     // Word tables for reading and writing, and the little layer that decides when to stop.
     const body = big(2048, "LoopedTransformer", { layers: 24, heads: 16, inner: 5632 });

@@ -702,6 +702,96 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
           ))}
         </g>
       );
+    case "MinimalRNN":
+      // One loop with a single gate on it.
+      return (
+        <g>
+          <path className="g-line g-thick" fill="none" d={`M${CX - 10} ${CY - 24} a26 26 0 1 0 22 0 m-9 -5 l9 5 l-5 9`} />
+          <circle className="g-solid" cx={CX + 1} cy={CY + 26} r={8} />
+          <path className="g-wire" fill="none" d={`M${CX - 50} ${CY} H${CX - 25} M${CX + 27} ${CY} H${CX + 50}`} />
+        </g>
+      );
+    case "LinearRecurrent":
+      // A number that turns while it fades.
+      return (
+        <g>
+          <circle className="g-axis" fill="none" cx={CX} cy={CY} r={42} />
+          <path className="g-line g-thick" fill="none" d={`M${range(80).map((i) => `${(CX + Math.cos(i / 5) * 40 * Math.exp(-i / 34)).toFixed(1)} ${(CY - Math.sin(i / 5) * 40 * Math.exp(-i / 34)).toFixed(1)}`).join(" L")}`} />
+          <circle className="g-solid" cx={CX + 40} cy={CY} r={4.5} />
+        </g>
+      );
+    case "QuasiRNN":
+      return (
+        <g>
+          {range(6).map((i) => <rect key={i} className="g-hollow" x={CX - 46 + i * 16} y={CY + 16} width={11} height={22} rx={2} />)}
+          {range(6).map((i) => <path key={i} className="g-wire" fill="none" d={`M${CX - 40 + i * 16} ${CY + 14} V${CY - 12}${i ? ` M${CX - 56 + i * 16} ${CY + 14} L${CX - 42 + i * 16} ${CY - 12}` : ""}`} />)}
+          <path className="g-line g-thick" d={`M${CX - 40} ${CY - 20} H${CX + 40}`} />
+          {range(6).map((i) => <circle key={i} className="g-solid" cx={CX - 40 + i * 16} cy={CY - 20} r={5} />)}
+        </g>
+      );
+    case "RWKV4Block":
+      // Older steps count less.
+      return (
+        <g>
+          {range(8).map((i) => <rect key={i} className={i === 7 ? "g-solid" : "g-hollow"} x={CX - 46 + i * 12} y={CY + 34 - 62 * 0.76 ** (7 - i)} width={9} height={62 * 0.76 ** (7 - i)} rx={1.5} />)}
+          <path className="g-axis" d={`M${CX - 50} ${CY + 38} H${CX + 52}`} />
+        </g>
+      );
+    case "HungryHippo":
+      // A short memory above a long one.
+      return (
+        <g>
+          {range(4).map((i) => <rect key={i} className="g-solid" x={CX - 24 + i * 12} y={CY - 42} width={9} height={24} rx={1.5} />)}
+          <path className="g-line g-thick" d={`M${CX - 5} ${CY - 10} l10 10 m0 -10 l-10 10`} />
+          <path className="g-line g-thick" fill="none" d={`M${range(47).map((i) => `${CX - 46 + i * 2} ${(CY + 26 - Math.cos((i / 46) * 8 * Math.PI) * 16 * Math.exp(-i / 22)).toFixed(1)}`).join(" L")}`} />
+        </g>
+      );
+    case "AttentionPooling":
+      return (
+        <g>
+          {[3, 5, 13, 4, 9, 3].map((tall, i) => (
+            <g key={i}>
+              <rect className={tall > 8 ? "g-solid" : "g-hollow"} x={CX - 46 + i * 16} y={CY - 24 - tall} width={11} height={tall + 14} rx={2} />
+              <path className={tall > 8 ? "g-line g-thick" : "g-wire"} fill="none" d={`M${CX - 40 + i * 16} ${CY - 8} L${CX} ${CY + 24}`} />
+            </g>
+          ))}
+          <circle className="g-neuron" cx={CX} cy={CY + 32} r={8} />
+        </g>
+      );
+    case "ProductMemory":
+      // Row and column together point at one entry of the table.
+      return (
+        <g>
+          {range(36).map((i) => <rect key={i} className={i === 15 ? "g-solid" : "g-hollow"} opacity={i === 15 ? 1 : 0.5} x={CX - 28 + (i % 6) * 12} y={CY - 28 + Math.floor(i / 6) * 12} width={9} height={9} rx={1.5} />)}
+          {range(6).map((i) => <circle key={i} className={i === 2 ? "g-dot" : "g-wire"} fill="none" cx={CX - 40} cy={CY - 23.5 + i * 12} r={3} />)}
+          {range(6).map((i) => <circle key={i} className={i === 3 ? "g-dot" : "g-wire"} fill="none" cx={CX - 23.5 + i * 12} cy={CY - 40} r={3} />)}
+        </g>
+      );
+    case "Maxout":
+      // The upper edge of a few straight lines.
+      return (
+        <g>
+          <path className="g-wire" fill="none" d={`M${CX - 44} ${CY - 30} L${CX + 14} ${CY + 40} M${CX - 44} ${CY + 14} L${CX + 44} ${CY + 14} M${CX - 10} ${CY + 40} L${CX + 44} ${CY - 34}`} />
+          <path className="g-line g-thick" fill="none" d={`M${CX - 44} ${CY - 30} L${CX - 7.5} ${CY + 14} H${CX + 9} L${CX + 44} ${CY - 34}`} />
+        </g>
+      );
+    case "SineDense":
+      return (
+        <g>
+          <path className="g-axis" d={`M${CX - 48} ${CY} H${CX + 48}`} />
+          <path className="g-line g-thick" fill="none" d={`M${range(49).map((i) => `${CX - 48 + i * 2} ${(CY - Math.sin((i / 48) * 6 * Math.PI) * 26).toFixed(1)}`).join(" L")}`} />
+        </g>
+      );
+    case "CapsuleRouting":
+      // Many small arrows, two long ones that agree.
+      return (
+        <g>
+          {range(5).map((i) => <path key={i} className="g-wire" fill="none" d={`M${CX - 30} ${CY - 40 + i * 20} L${CX + 14} ${CY + (i < 3 ? -20 : 22)}`} />)}
+          {range(5).map((i) => <rect key={i} className="g-hollow" x={CX - 50} y={CY - 45 + i * 20} width={20} height={10} rx={5} />)}
+          <rect className="g-solid" x={CX + 14} y={CY - 27} width={36} height={14} rx={7} />
+          <rect className="g-hollow" x={CX + 14} y={CY + 15} width={36} height={14} rx={7} />
+        </g>
+      );
     case "Canon":
       // Every step leans on the few before it.
       return (
