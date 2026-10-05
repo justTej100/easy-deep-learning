@@ -611,6 +611,97 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
           {range(9).map((i) => <path key={i} className="g-line" d={`M${CX - 21 + Math.floor(i / 3) * 21} ${CY - 11} L${CX - 46 + i * 11.4} ${CY + 16}`} />)}
         </g>
       );
+    case "AlibiAttention":
+      // Points off for distance, with a steep and a flat slope.
+      return (
+        <g>
+          {range(8).map((i) => <rect key={i} className="g-solid" x={CX - 46 + i * 12} y={CY + 32 - (12 + i * 6)} width={9} height={12 + i * 6} rx={1.5} opacity={0.3 + 0.09 * i} />)}
+          <path className="g-axis" d={`M${CX - 48} ${CY + 36} H${CX + 50}`} />
+          <path className="g-line g-thick" d={`M${CX - 46} ${CY + 8} L${CX + 46} ${CY - 34}`} />
+        </g>
+      );
+    case "SparseAttention":
+      // Which earlier step (across) each step (down) may read.
+      return (
+        <g>
+          {range(8).flatMap((i) =>
+            range(8).map((j) => {
+              const gap = Math.max(1, Math.min(3, Number(params.gap)));
+              const on = j <= i && (params.pattern === "window" ? i - j < 3 * gap && (i - j) % gap === 0 : params.pattern === "strides" ? i - j < 3 || (i - j) % 3 === 0 : Math.floor(i / 3) === Math.floor(j / 3) || j % 3 === 2);
+              return <rect key={`${i}-${j}`} className={on ? "g-solid" : "g-hollow"} x={CX - 44 + j * 11} y={CY - 44 + i * 11} width={9} height={9} rx={1.5} />;
+            }),
+          )}
+        </g>
+      );
+    case "PerformerAttention":
+      // Random directions to measure in.
+      return (
+        <g>
+          <circle className="g-hollow" cx={CX} cy={CY} r={40} />
+          {[0.3, 1.1, 1.7, 2.6, 3.5, 4.1, 5.2, 5.8].map((a, i) => <path key={a} className="g-line" d={`M${CX} ${CY} L${(CX + Math.cos(a) * (22 + ((i * 7) % 18))).toFixed(1)} ${(CY + Math.sin(a) * (22 + ((i * 7) % 18))).toFixed(1)}`} />)}
+          <circle className="g-dot" cx={CX} cy={CY} r={4} />
+        </g>
+      );
+    case "LinformerAttention":
+      // Many steps squeezed into a few.
+      return (
+        <g>
+          <path className="g-wire" fill="none" d={range(9).flatMap((i) => range(3).map((j) => `M${CX - 44 + i * 11} ${CY - 18} L${CX - 22 + j * 22} ${CY + 14}`)).join("")} />
+          {range(9).map((i) => <rect key={i} className="g-hollow" x={CX - 48 + i * 11} y={CY - 38} width={8} height={20} rx={1.5} />)}
+          {range(3).map((j) => <rect key={j} className="g-solid" x={CX - 29 + j * 22} y={CY + 14} width={14} height={22} rx={2} />)}
+        </g>
+      );
+    case "PrimerAttention":
+      // Three neighboring steps make one question.
+      return (
+        <g>
+          <path className="g-wire" fill="none" d={range(3).map((i) => `M${CX + 5 + i * 16} ${CY + 10} L${CX + 37} ${CY - 18}`).join("")} />
+          {range(6).map((i) => <rect key={i} className={i > 2 ? "g-solid" : "g-hollow"} x={CX - 49 + i * 16} y={CY + 10} width={12} height={26} rx={2} />)}
+          <circle className="g-dot" cx={CX + 37} cy={CY - 22} r={6} />
+          <path className="g-line" fill="none" d={`M${CX + 30} ${CY - 26} C${CX + 10} ${CY - 44} ${CX - 30} ${CY - 34} ${CX - 42} ${CY + 4}`} />
+        </g>
+      );
+    case "SquaredFeedForward":
+      // Flat for what is negative, then a parabola.
+      return (
+        <g>
+          <path className="g-axis" d={`M${CX - 46} ${CY + 28} H${CX + 46} M${CX - 6} ${CY - 40} V${CY + 38}`} />
+          <path className="g-line g-thick" fill="none" d={`M${CX - 44} ${CY + 28} H${CX - 6} ${range(12).map((i) => `L${(CX - 6 + (i + 1) * 3.6).toFixed(1)} ${(CY + 28 - ((i + 1) / 12) ** 2 * 62).toFixed(1)}`).join(" ")}`} />
+        </g>
+      );
+    case "SphereAttention":
+    case "SphereFeedForward":
+      // A short move along the surface of a globe.
+      return (
+        <g>
+          <circle className="g-hollow" cx={CX} cy={CY} r={40} />
+          <path className="g-wire" fill="none" d={`M${CX - 40} ${CY} a40 13 0 0 0 80 0 M${CX} ${CY - 40} a13 40 0 0 0 0 80`} />
+          <path className="g-line g-thick" fill="none" d={`M${CX - 28.3} ${CY - 28.3} A40 40 0 0 1 ${CX + (type === "SphereAttention" ? 28.3 : 0)} ${CY - (type === "SphereAttention" ? 28.3 : 40)}`} />
+          <circle className="g-dot" cx={CX - 28.3} cy={CY - 28.3} r={4} />
+          <circle className="g-dot" cx={CX + (type === "SphereAttention" ? 28.3 : 0)} cy={CY - (type === "SphereAttention" ? 28.3 : 40)} r={5} />
+        </g>
+      );
+    case "SharedEncoder":
+      // One layer, and the way back to its start.
+      return (
+        <g>
+          <rect className="g-solid" x={CX - 32} y={CY - 10} width={64} height={20} rx={4} />
+          <path className="g-line g-thick" fill="none" d={`M${CX + 32} ${CY} h8 a6 6 0 0 0 6 -6 v-18 a6 6 0 0 0 -6 -6 h-80 a6 6 0 0 0 -6 6 v18 a6 6 0 0 0 6 6 h6 m-5 -4 l5 4 l-5 4`} />
+          {range(Math.min(8, Number(params.rounds))).map((i) => <circle key={i} className="g-dot" cx={CX - 35 + i * 10} cy={CY + 28} r={3} />)}
+        </g>
+      );
+    case "AttentionFree":
+      // Every step sets its own volume.
+      return (
+        <g>
+          {[14, 34, 20, 46, 12, 28, 40].map((tall, i) => (
+            <g key={i}>
+              <path className="g-axis" d={`M${CX - 42 + i * 14} ${CY - 36} V${CY + 36}`} />
+              <rect className="g-solid" x={CX - 47 + i * 14} y={CY + 26 - tall} width={10} height={8} rx={2} />
+            </g>
+          ))}
+        </g>
+      );
     case "Canon":
       // Every step leans on the few before it.
       return (

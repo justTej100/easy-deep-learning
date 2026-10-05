@@ -31,6 +31,7 @@ import { FRONTIER_DEFS } from "./frontier";
 import { RECENT_DEFS } from "./recent";
 import { BACKBONES_DEFS } from "./backbones";
 import { PICTURES_DEFS } from "./pictures";
+import { ATTENTION_DEFS } from "./attention";
 import { VISION_DEFS, sameSize } from "./vision";
 import type { LayerType, Params } from "./types";
 
@@ -1020,6 +1021,7 @@ const DEFS: LayerDef[] = [
   ...FRONTIER_DEFS,
   ...BACKBONES_DEFS,
   ...PICTURES_DEFS,
+  ...ATTENTION_DEFS,
 ];
 
 export const LAYERS = Object.fromEntries(DEFS.map((d) => [d.type, d])) as Record<LayerType, LayerDef>;

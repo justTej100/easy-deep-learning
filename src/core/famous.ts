@@ -85,6 +85,13 @@ const gatedUnet: Node[] = unet.flatMap(([id, type, params]): Node[] => {
   if (id === "join2") return [["gate2", "AttentionGate", { inner: 16 }], [id, type, params]];
   return id === "join1" ? [["gate1", "AttentionGate", { inner: 8 }], [id, type, params]] : [[id, type, params]];
 });
+/** Falcon-H1: attention and Mamba-2 read the same input, and both are added to it. */
+const lookAndRemember = (i: number): Node[] => [
+  [`look${i}`, "GroupedAttention", { heads: 4, groups: 1, skip: false }],
+  [`mamba${i}`, "Mamba2", { heads: 4, state: 32, skip: false }],
+  [`sum${i}`, "Add"],
+  [`gated${i}`, "FeedForward", { inner: 256, style: "swiglu" }],
+];
 const NETWORKS: Famous[] = [
   {
     id: "lenet",
@@ -1315,6 +1322,121 @@ const NETWORKS: Famous[] = [
     paths: ["input>noise>start>left>down>bottom>widen>up>join>right>end>clean>output", "left>join", "noise>clean"],
     goal: "rebuild",
     about: { year: 2021, family: "Vision", original: "26.1 million", source: "https://arxiv.org/abs/2111.09881", mini: "One level down instead of three, and 4 blocks instead of 44. Shrinks with a plain filter instead of rearranging pixels. One extra 1×1 filter at the end." },
+  },
+  {
+    id: "sparse-transformer",
+    name: "Sparse Transformer",
+    blurb: "Each head reads only a few well chosen steps.",
+    data: { id: "text" },
+    training: TEXT,
+    recipe: `embed 128 > learnedpos > ${repeat(3, "sparseattention 4 8 > ffn 512")} > layernorm`,
+    about: { year: 2019, family: "Language", original: "95 million", source: "https://arxiv.org/abs/1904.10509", mini: "Three layers instead of 30. The size is that of the one trained on text. It hides the other steps but still compares them, so it shows the idea without the saving." },
+  },
+  {
+    id: "albert",
+    name: "ALBERT",
+    blurb: "One transformer layer that does the work of twelve.",
+    data: { id: "reviews" },
+    training: { lr: 0.002, batchSize: 32, epochs: 20 },
+    recipe: "embed 16 > learnedpos > layernorm > dense 32 > albert 4 4 128 > globalavg",
+    about: { year: 2019, family: "Language", original: "12 million", source: "https://arxiv.org/abs/1909.11942", mini: "Four rounds instead of twelve. Trained to judge reviews, not to fill in hidden words first." },
+  },
+  {
+    id: "longformer",
+    name: "Longformer",
+    blurb: "A small window that slides along the text.",
+    data: { id: "text" },
+    training: TEXT,
+    recipe: "embed 128 > learnedpos > longformer 4 4 1 > ffn 512 > longformer 4 8 1 > ffn 512 > longformer 4 8 4 > ffn 512 > layernorm",
+    about: { year: 2020, family: "Language", original: "varies", source: "https://arxiv.org/abs/2004.05150", mini: "Three layers. This is the version that writes text, without the few steps that may look at everything. It hides the other steps but still compares them." },
+  },
+  {
+    id: "linformer",
+    name: "Linformer",
+    blurb: "Reads a short summary of the text instead of every word.",
+    data: { id: "reviews" },
+    training: { lr: 0.002, batchSize: 32, epochs: 20 },
+    recipe: `embed 32 > learnedpos > ${repeat(2, "linformer 4 8 > ffn 128")} > layernorm > globalavg`,
+    about: { year: 2020, family: "Language", original: "varies", source: "https://arxiv.org/abs/2006.04768", mini: "Two layers. Trained to judge reviews, not to fill in hidden words first. Normalizes before each part, where the original does so after." },
+  },
+  {
+    id: "performer",
+    name: "Performer",
+    blurb: "Estimates attention with random numbers.",
+    data: { id: "text" },
+    training: TEXT,
+    recipe: `embed 128 > learnedpos > ${repeat(3, "performer 4 64 > ffn 512")} > layernorm`,
+    about: { year: 2020, family: "Language", original: "varies", source: "https://arxiv.org/abs/2009.14794", mini: "Three layers. The random directions stay the same, where the original draws new ones from time to time." },
+  },
+  {
+    id: "aft",
+    name: "Attention Free Transformer",
+    blurb: "Mixes steps without ever comparing them.",
+    data: { id: "text" },
+    training: TEXT,
+    recipe: `embed 128 > learnedpos > ${repeat(3, "aft 16 16 > ffn 512")} > layernorm`,
+    about: { year: 2021, family: "Language", original: "varies", source: "https://arxiv.org/abs/2105.14103", mini: "Three layers instead of 24. This is the version with learned scores for nearby places only. An output layer was added after the mixing." },
+  },
+  {
+    id: "primer",
+    name: "Primer",
+    blurb: "Two small changes to the transformer, found by a computer search.",
+    data: { id: "text" },
+    training: TEXT,
+    recipe: `embed 128 > learnedpos > ${repeat(3, "primer 4 > squaredffn 512")} > layernorm`,
+    about: { year: 2021, family: "Language", original: "1.9 billion", source: "https://arxiv.org/abs/2109.08668", mini: "Three layers. This is Primer-EZ, which keeps the two changes that matter most. The size is that of the largest one in the paper." },
+  },
+  {
+    id: "bloom",
+    name: "BLOOM",
+    blurb: "Tells near from far by taking points off for distance.",
+    data: { id: "text" },
+    training: TEXT,
+    recipe: `embed 128 > layernorm > ${repeat(3, "alibi 4 > ffn 512")} > layernorm`,
+    about: { year: 2022, family: "Language", original: "176 billion", source: "https://arxiv.org/abs/2211.05100", mini: "Three layers instead of 70." },
+  },
+  {
+    id: "ngpt",
+    name: "nGPT",
+    blurb: "Every vector has length 1, so no norm layers are needed.",
+    data: { id: "text" },
+    training: TEXT,
+    recipe: `embed 128 > ${repeat(3, "sphereattention 4 > sphereffn 384")} > rmsnorm`,
+    about: { year: 2024, family: "Language", original: "1 billion", source: "https://arxiv.org/abs/2410.01131", mini: "Three layers. Weights are scaled to length 1 each time they are used, not after every training step. A norm at the end replaces the learned scale of the original's output." },
+  },
+  {
+    id: "minimax-01",
+    name: "MiniMax-01",
+    blurb: "Mostly running memories, with a full look back now and then.",
+    data: { id: "text" },
+    training: TEXT,
+    recipe: `embed 128 > ${repeat(3, "linearattention 4 > mixtral 8 2 96")} > rotary 4 4 > mixtral 8 2 96 > rmsnorm`,
+    about: { year: 2025, family: "Language", original: "456 billion", source: "https://arxiv.org/abs/2501.08313", mini: "Four layers instead of 80, with 8 experts instead of 32. One layer in four looks back in full, in the original one in eight. Normalizes before each part, where the original does so after." },
+  },
+  {
+    id: "smollm3",
+    name: "SmolLM3",
+    blurb: "Leaves out the positions in every fourth layer.",
+    data: { id: "text" },
+    training: TEXT,
+    recipe: `embed 128 > ${repeat(3, "rotary 4 1 > swiglu 256")} > sharedattention 4 1 > swiglu 256 > rmsnorm`,
+    about: { year: 2025, family: "Language", original: "3.1 billion", source: "https://huggingface.co/blog/smollm3", mini: "Four layers instead of 36." },
+  },
+  {
+    id: "falcon-h1",
+    name: "Falcon-H1",
+    blurb: "Attention and Mamba-2 work side by side in every layer.",
+    data: { id: "text" },
+    training: TEXT,
+    nodes: [["embed", "Embedding", { dim: 128 }], ...[1, 2, 3].flatMap(lookAndRemember), ["norm", "RMSNorm"]],
+    paths: [
+      "input>embed>look1>sum1>gated1>look2>sum2>gated2>look3>sum3>gated3>norm>output",
+      ...[1, 2, 3].flatMap((i) => {
+        const from = i === 1 ? "embed" : `gated${i - 1}`;
+        return [`${from}>mamba${i}>sum${i}`, `${from}>sum${i}`];
+      }),
+    ],
+    about: { year: 2025, family: "Language", original: "34 billion", source: "https://arxiv.org/abs/2507.22448", mini: "Three layers instead of 72. The size is that of the largest one. Attention and Mamba-2 each have their own norm, where the original shares one." },
   },
 ];
 

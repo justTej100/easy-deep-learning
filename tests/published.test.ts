@@ -237,6 +237,24 @@ describe("published weight counts", () => {
     const sizes = 9 * [48, 96, 192].reduce((sum, d) => sum + (d * d) / 2, 0) + 9 * [96, 192, 384].reduce((sum, d) => sum + 2 * d * d, 0);
     expect((body + sizes + 384 * 192 + 192 * 96 + 9 * 3 * 48 + 9 * 96 * 3) / 1e6).toBeCloseTo(26.13, 2);
   });
+  it("BLOOM 560M", () => {
+    const layer = big(1024, "AlibiAttention", { heads: 16 }) + big(1024, "FeedForward", { inner: 4096 });
+    expect(24 * layer + 250_880 * 1024 + 2 * 2 * 1024).toBe(559_214_592);
+  });
+  it("ALBERT base", () => {
+    // Narrow word, place and sentence tables, a norm, the widening layer and a last dense layer.
+    const table = (30_000 + 512 + 2 + 2) * 128;
+    expect(big(768, "SharedEncoder", { rounds: 12, heads: 12, inner: 3072 }) + table + 129 * 768 + 769 * 768).toBe(11_683_584);
+  });
+  it("nGPT 0.5B", () => {
+    // Two word tables, and a learned scale for every word piece.
+    const layer = big(1024, "SphereAttention", { heads: 16 }) + big(1024, "SphereFeedForward", { inner: 4096 });
+    expect((24 * layer + 2 * 32_000 * 1024 + 32_000) / 1e8).toBeCloseTo(4.684, 2);
+  });
+  it("SmolLM3 3B", () => {
+    const layer = big(2048, "GroupedAttention", { heads: 16, groups: 4 }) + big(2048, "FeedForward", { inner: 11_008, style: "swiglu" });
+    expect(36 * layer + 128_256 * 2048 + 2048).toBe(3_075_098_624);
+  });
   it("Ouro 1.4B", () => {
     // Word tables for reading and writing, and the little layer that decides when to stop.
     const body = big(2048, "LoopedTransformer", { layers: 24, heads: 16, inner: 5632 });

@@ -165,6 +165,24 @@ const INSIDE: Partial<Record<LayerType, Lane | ((p: Params, same: boolean) => La
     `Transformer among the vectors, ${p.layers} layer${p.layers === 1 ? "" : "s"}`,
     ...optional(Number(p.rounds) > 1, `Read again with the same weights, ${p.rounds} rounds`),
   ],
+  AlibiAttention: [plus("Normalize > Make a question, a key and a value > Compare the question with all earlier keys > Take points off for distance > Softmax: how much of each > Add up the values")],
+  SparseAttention: (p) => [
+    plus(
+      "Normalize > Make questions, keys and values",
+      ...(p.pattern === "window"
+        ? [`Compare with ${p.near} earlier steps${Number(p.gap) > 1 ? `, ${p.gap} apart` : ""}`]
+        : [p.pattern === "blocks" ? split("Join the heads", `Look at the own block of ${p.near} steps`, "Look at the end of every earlier block") : split("Join the heads", `Look at the last ${p.near} steps`, `Look at one step in every ${p.near}`)]),
+      "Dense",
+    ),
+  ],
+  PerformerAttention: (p) => [plus(`Normalize > Make a question, a key and a value > Measure question and key in ${p.features} random directions > Add key and value to running totals > Read the answer from the totals`)],
+  LinformerAttention: (p) => [plus(`Normalize > Make questions, keys and values > Squeeze keys and values into ${p.kept} summaries > Every step looks at the summaries > Add up the values`)],
+  PrimerAttention: [plus("Normalize > Make a question, a key and a value > Blend each with the two steps before > Compare the question with all earlier keys > Add up the values")],
+  SquaredFeedForward: (p) => [plus(`Normalize > Dense, ${p.inner} wide > ReLU, squared > Dense, back to size`)],
+  SphereAttention: ["Scale to length 1", split("Move part of the way", "Make a question, a key and a value > Turn them by their position > Scale to length 1, then sharpen > Compare with all earlier steps > Add up the values > Scale to length 1", ""), "Scale to length 1"],
+  SphereFeedForward: (p) => ["Scale to length 1", split("Move part of the way", [split("Multiply", `Dense, ${p.inner} wide`, `Dense, ${p.inner} wide > SiLU`), "Dense, back to size > Scale to length 1"], ""), "Scale to length 1"],
+  SharedEncoder: (p) => [plus("Every step looks at every step"), "Normalize", plus(`Dense, ${p.inner} wide > GELU > Dense, back to size`), "Normalize", ...optional(Number(p.rounds) > 1, `Start over with the same weights, ${p.rounds} rounds`)],
+  AttentionFree: (p) => [plus("Normalize", split("Multiply", "Dense > Sigmoid", `Make a volume and a value > ${Number(p.window) ? `Add a learned score for the last ${p.window} places > ` : ""}Average over all earlier steps`), "Dense")],
   Match: [split("Compare", "Data > Scale to length 1", "Captions > Scale to length 1"), "Multiply by a learned sharpness"],
   PatchMerge: "Normalize > Join every 2×2 pixels",
   SwinBlock: (p) => [plus(p.grid ? `Normalize > Group ${p.window}×${p.window} pixels spread over the picture > Attention inside each group` : `Normalize > ${p.shift ? "Slide the picture half a window > " : ""}Cut into ${p.window}×${p.window} windows > Attention inside each window${p.shift ? " > Slide back" : ""}`), DENSE_PART],
