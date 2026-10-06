@@ -164,6 +164,8 @@
 .chip { padding: 4px 10px; border: 1px solid var(--line); border-radius: 14px; font-size: 13px; }
 .chip:hover { background: var(--well); }
 .chip small { color: var(--soft); }
+.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+.chip[aria-pressed="true"] small { color: inherit; opacity: 0.75; }
 .lesson h3 { margin: 12px 0 1px; }
 .lesson p { color: var(--soft); }
 .weights li { display: grid; grid-template-columns: 1fr auto; font-size: 13px; padding: 4px 0; }
@@ -274,6 +276,20 @@
 .work dt { color: var(--soft); }
 .work dd { font-weight: 550; }
 .work dl .link { position: relative; z-index: 1; margin-left: auto; }
+.finder-title { margin-top: 72px; }
+.finder { margin-top: 18px; }
+.finder > .field { min-height: 44px; font-size: 16px; max-width: 460px; }
+.finder > .hint { margin-top: 12px; }
+.finder .chip { min-height: 32px; }
+.finder section { margin-top: 30px; }
+.finder h3 { font-size: 19px; font-weight: 650; letter-spacing: -0.01em; }
+.finder ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 0 32px; margin-top: 8px; }
+.finder li { display: grid; grid-template-columns: 44px 1fr auto; column-gap: 8px; align-items: baseline; align-content: start; padding: 10px 0; border-top: 1px solid var(--line); }
+.finder time { font: 400 13px/1 var(--font-mono), monospace; color: var(--soft); }
+.finder li > a:first-of-type, .finder li > button { font-weight: 650; text-align: left; }
+.finder li > a:first-of-type:hover, .finder li > button:hover { color: var(--accent); text-decoration: underline; }
+.finder li .link { font-size: 13px; }
+.finder li p { grid-column: 2 / -1; color: var(--soft); font-size: 14px; }
 /* The steps inside a block */
 .inside { display: flex; flex-direction: column; align-items: center; width: 100%; font-size: 12.5px; line-height: 1.3; text-align: center; --rail: color-mix(in oklab, var(--soft) 55%, var(--bg)); }
 .inside > li { display: flex; flex-direction: column; align-items: center; max-width: 100%; }

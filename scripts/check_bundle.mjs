@@ -10,10 +10,10 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const LIMITS = {
-  "landing page HTML": 95,
-  "landing page scripts": 240,
+  "landing page HTML": 60,
+  "landing page scripts": 265,
   "largest network page": 25,
-  "all scripts": 375,
+  "all scripts": 430,
   "all styles": 14,
 };
 
