@@ -71,4 +71,9 @@ export const ZOO: Record<string, Project> = {
   points_waves: chain("spiral", "firstsine 9 5 > sine 7 > maxout 5 2"),
   image_capsules: chain("cifar10", "conv 12 5x5 s2 > capsules 5 7 4 3 > attentionpool 3"),
   image_capsules_once: chain("fashion", "conv 6 5x5 s2 pad0 > capsules 3 4 3 1 > flatten"),
+  image_classics: chain("cifar10", "conv 7 > unireplk 3 > unireplk 7 > unireplk 9 > unireplk 11 > allres 5 4 1 1 > highres 3 3 1 2 > highres 4 2 2 1 > unireplk 13 > unireplk 15 > unireplk 17 > normfree 11 1 2 3 > normfree 11 2 1 2 > normfree 9 2 3 64"),
+  image_classics_odd: chain("digits", "conv 6 5x5 s2 pad1 > normfree 12 1 2 4 > normfree 4 3 1 1 > unireplk 13"),
+  image_mobiles: chain("cifar10", "conv 7 > separableunit 9 > separableunit 11 2 > separableunit 11 3 > mobileone 11 1 > mobileone 11 3 > mobileone 14 2 2 > mobileone 12 1 2 > partialconv 4 2 > partialconv 3 1 > partialconv 1 3"),
+  image_mobiles_odd: chain("digits", "conv 9 > partialconv 9 2 > repvit 9 > squeezerepvit 9 > repvit 35 2 > squeezerepvit 35 > squeezerepvit 13 3 > repvit 10 > globalavg"),
+  image_segment: chain("cifar10", "conv 7 3x3 s2 pad0 > aspp 9 2 > lightaspp 10 1 > lightaspp 5 7 > nestedu 6 3 6 > nestedu 6 4 2 > nestedu 11 5 3 > gapnestedu 8 3 4 > gapnestedu 8 2 2 > segnext 3 > segnext 1 > globalavg"),
 };

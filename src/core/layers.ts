@@ -29,6 +29,9 @@ import { LLM_DEFS } from "./llm";
 import { MIXING_DEFS } from "./mixing";
 import { FRONTIER_DEFS } from "./frontier";
 import { RECENT_DEFS } from "./recent";
+import { CLASSICS_DEFS } from "./classics";
+import { MOBILES_DEFS } from "./mobiles";
+import { SEGMENT_DEFS } from "./segment";
 import { BACKBONES_DEFS } from "./backbones";
 import { PICTURES_DEFS } from "./pictures";
 import { ATTENTION_DEFS } from "./attention";
@@ -1024,6 +1027,9 @@ const DEFS: LayerDef[] = [
   ...PICTURES_DEFS,
   ...ATTENTION_DEFS,
   ...MEMORY_DEFS,
+  ...CLASSICS_DEFS,
+  ...MOBILES_DEFS,
+  ...SEGMENT_DEFS,
 ];
 
 export const LAYERS = Object.fromEntries(DEFS.map((d) => [d.type, d])) as Record<LayerType, LayerDef>;

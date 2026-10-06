@@ -196,6 +196,46 @@ const INSIDE: Partial<Record<LayerType, Lane | ((p: Params, same: boolean) => La
   Maxout: (p) => `Dense, ${p.pieces} answer${Number(p.pieces) === 1 ? "" : "s"} per neuron > Keep the largest`,
   SineDense: (p) => `Dense > Multiply by ${p.speed} > Sine`,
   CapsuleRouting: (p) => `Cut into parts of ${p.size} numbers > Every part votes for ${p.wholes} capsule${Number(p.wholes) === 1 ? "" : "s"} > Add up the votes by trust > Squash the length below 1${Number(p.rounds) > 1 ? ` > Trust votes that agree, ${p.rounds} rounds in all` : ""}`,
+  NormFreeStage: (p) => [
+    split("Add", "GELU > 1×1 filters, half the channels > GELU > 3×3 filters in groups > GELU > 3×3 filters in groups > GELU > 1×1 filters > Turn channels up or down > Turn the block down", p.stride === 1 ? "" : "GELU > Average pool > 1×1 filters"),
+    ...optional(Number(p.layers) > 1, `Repeat for ${p.layers} blocks`),
+  ],
+  HighResolution: (p) => {
+    const sizes = Array.from({ length: Number(p.branches) }, (_, i) => `${i ? `1/${2 ** i} size` : "Full size"}: ${p.blocks} residual block${p.blocks === 1 ? "" : "s"}`);
+    return [split("Each size gets the sum of all, resized to fit", ...sizes), ...optional(Number(p.rounds) > 1, `Repeat for ${p.rounds} rounds`), p.every ? "Enlarge every size and stack them" : "Keep the full size"];
+  },
+  UniRepLKBlock: (p) => [
+    plus(
+      ...(p.kernel === "3" ? ["One 3×3 filter per channel"] : [split("Add", `One ${p.kernel}×${p.kernel} filter per channel`, "Smaller filters per channel, most with gaps")]),
+      "Batch norm > Turn channels up or down > Dense, 4× wider > GELU > Make channels compete > Dense, back to size > Batch norm > Volume dial per channel",
+    ),
+  ],
+  SeparableUnit: () => ["One 3×3 filter per channel > Batch norm > ReLU > 1×1 filters > Batch norm > ReLU"],
+  MobileOneBlock: (p, same) => [
+    split("Add", `${p.copies} × one 3×3 filter per channel`, "One 1×1 filter per channel", ...(p.stride === 1 ? ["Batch norm"] : [])),
+    "ReLU",
+    same ? split("Add", `${p.copies} × 1×1 filters`, "Batch norm") : `${p.copies} × 1×1 filters, added up`,
+    "ReLU",
+  ],
+  PartialConvBlock: (p) => [plus(split("Stack", `3×3 filters on 1/${p.share} of the channels`, ""), `1×1 filters, ${p.ratio}× wider > Batch norm > GELU > 1×1 filters`)],
+  RepViTBlock: (p, same) => [
+    ...(same ? [split("Add", "One 3×3 filter per channel", "One 1×1 filter per channel", ""), "Batch norm"] : ["One 3×3 filter per channel"]),
+    ...optional(p.squeeze, "Turn channels up or down"),
+    ...optional(!same, "1×1 filters"),
+    plus("1×1 filters, 2× wider > GELU > 1×1 filters"),
+  ],
+  AtrousPyramid: (p) => [
+    split("Stack", "1×1 filters", ...[1, 2, 3].map((i) => `${p.light ? "One 3×3 filter per channel" : "3×3 filters"}, pixels ${Number(p.gap) * i} apart${p.light ? " > 1×1 filters" : ""}`), "Average of the whole picture > 1×1 filters > Copy to every spot"),
+    "1×1 filters > Batch norm, ReLU",
+  ],
+  NestedUBlock: (p) => [
+    "3×3 filters > Batch norm, ReLU",
+    plus(`3×3 filters on the way down, ${p.levels} levels`, p.gaps ? "Gaps in the filters double at every level" : "Halve the maps between levels", "3×3 filters on the way up > Stack with the maps from the way down at every level"),
+  ],
+  StripAttention: (p) => [
+    plus("Batch norm", split("Add", [split("Multiply", ["1×1 filters > GELU > One 5×5 filter per channel", split("Add", "", "Strips of 7", "Strips of 11", "Strips of 21"), "1×1 filters"], "1×1 filters > GELU"), "1×1 filters"], ""), "Volume dial per channel"),
+    plus(`Batch norm > 1×1 filters, ${p.ratio}× wider > One 3×3 filter per channel > GELU > 1×1 filters, back to size > Volume dial per channel`),
+  ],
   Match: [split("Compare", "Data > Scale to length 1", "Captions > Scale to length 1"), "Multiply by a learned sharpness"],
   PatchMerge: "Normalize > Join every 2×2 pixels",
   SwinBlock: (p) => [plus(p.grid ? `Normalize > Group ${p.window}×${p.window} pixels spread over the picture > Attention inside each group` : `Normalize > ${p.shift ? "Slide the picture half a window > " : ""}Cut into ${p.window}×${p.window} windows > Attention inside each window${p.shift ? " > Slide back" : ""}`), DENSE_PART],

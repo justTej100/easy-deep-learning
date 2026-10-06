@@ -267,6 +267,61 @@ describe("published weight counts", () => {
     const reader = 16 * 10 + 10;
     expect(Math.abs(total.totalParams - reader) / 1e6).toBeCloseTo(6.8, 1);
   });
+  const plain = (rows: number[][]) => rows.reduce((sum, [i, o, k]) => sum + i * o * k * k + 2 * o, 0);
+  it("HRNet-W32 for poses", async () => {
+    const { enterParams, exchangeParams } = await import("@/core/classics");
+    const start = plain([[3, 64, 3], [64, 64, 3], [64, 64, 1], [64, 64, 3], [64, 256, 1], [64, 256, 1]]) + 3 * plain([[256, 64, 1], [64, 64, 3], [64, 256, 1]]);
+    const body = enterParams(256, 32, 4) + exchangeParams(32, 2, 4) + 4 * exchangeParams(32, 3, 4) + 2 * exchangeParams(32, 4, 4) + exchangeParams(32, 4, 4, 1);
+    expect((start + body + 17 * 33) / 1e6).toBeCloseTo(28.5, 1);
+  });
+  it("NFNet-F0", () => {
+    const at = (d: number, type: LayerType, params: Params) => LAYERS[type].params([{ shape: [d, 56, 56] }], { ...LAYERS[type].defaults, ...params }, netContext(resolveData({ id: "cifar10" })));
+    const body = [[128, 256, 1, 1], [256, 512, 2, 2], [512, 1536, 6, 2], [1536, 1536, 3, 2]].reduce((sum, [d, filters, layers, stride]) => sum + at(d, "NormFreeStage", { filters, layers, stride, share: 128 }), 0);
+    expect((plain([[3, 16, 3], [16, 32, 3], [32, 64, 3], [64, 128, 3], [1536, 3072, 1]]) + body + 3073 * 1000) / 1e6).toBeCloseTo(71.49, 2);
+  });
+  it("UniRepLKNet-T, with its filters merged", () => {
+    const at = (d: number, kernel: string) => LAYERS.UniRepLKBlock.params([{ shape: [d, 56, 56] }], { kernel }, netContext(resolveData({ id: "cifar10" }))) - (kernel === "13" ? d * (25 + 49 + 27) + 12 * d : 0);
+    const body = 3 * at(80, "3") + 3 * at(160, "13") + 9 * at(320, "13") + 9 * at(320, "3") + 3 * at(640, "13");
+    const between = plain([[3, 40, 3], [40, 80, 3], [80, 160, 3], [160, 320, 3], [320, 640, 3]]);
+    expect(Math.abs((body + between + 641_000) / 1e6 - 31)).toBeLessThan(0.2);
+  });
+  it("MobileNetV1", () => {
+    const units = [[64, 1], [128, 2], [128, 1], [256, 2], [256, 1], [512, 2], [512, 1], [512, 1], [512, 1], [512, 1], [512, 1], [1024, 2], [1024, 1]].map(([f, s]) => `separableunit ${f} ${s}`).join(" > ");
+    expect(weights(`conv 32 s2 > batchnorm > relu > ${units} > globalavg`, 32)).toBe(4_231_976);
+  });
+  it("MobileOne-S1", () => {
+    const units = [[96, 2], [192, 8], [512, 10], [1280, 1]].flatMap(([f, count]) => Array.from({ length: count }, (_, i) => `mobileone ${f} 1 ${i ? 1 : 2}`)).join(" > ");
+    expect(weights(`repvgg 64 2 > ${units} > globalavg`) / 1e6).toBeCloseTo(4.8, 1);
+  });
+  it("FasterNet-T0", () => {
+    const body = [[40, 1], [80, 2], [160, 8], [320, 2]].map(([f, count], i) => `conv ${f} ${i ? "2x2 s2" : "4x4 s4"} pad0 > batchnorm > ${times(count, "partialconv 4 2")}`).join(" > ");
+    expect(weights(`${body} > globalavg > dense 1280 > gelu`, 40 + 80 + 160 + 320 + 1280) / 1e6).toBeCloseTo(3.9, 1);
+  });
+  it("RepViT-M0.9", () => {
+    const stage = (f: number, count: number, down: boolean) => [...(down ? [`repvit ${f} 2`] : []), ...Array.from({ length: count }, (_, i) => `${i % 2 || i === 14 ? "" : "squeeze"}repvit ${f}`)].join(" > ");
+    const body = [stage(48, 3, false), stage(96, 3, true), stage(192, 15, true), stage(384, 2, true)].join(" > ");
+    expect(weights(`conv 24 s2 > batchnorm > gelu > conv 48 s2 > batchnorm > ${body} > globalavg > batchnorm`, 24 + 48) / 1e6).toBeCloseTo(5.1, 1);
+  });
+  it("DeepLabV3 on ResNet-50", () => {
+    // Published with a second helper answer (1024 > 256 > 21) and 21 kinds of objects.
+    const conv = (i: number, o: number, k: number) => i * o * k * k + 2 * o;
+    const answer = 256 * 21 + 21;
+    const scales = LAYERS.AtrousPyramid.params([{ shape: [2048, 28, 28] }], { filters: 256, gap: 12, light: false }, netContext(resolveData({ id: "cifar10" })));
+    expect(25_557_032 - (2048 * 1000 + 1000) + scales + conv(256, 256, 3) + answer + conv(1024, 256, 3) + answer).toBe(42_004_074);
+  });
+  it("U²-Net", () => {
+    const u = (i: number, inner: number, filters: number, levels: number) => LAYERS.NestedUBlock.params([{ shape: [i, 320, 320] }], { filters, inner, levels, gaps: false }, netContext(resolveData({ id: "cifar10" })));
+    const count = (rows: number[][], sides: number[]) => rows.reduce((sum, [i, m, o, l]) => sum + u(i, m, o, l), 0) + sides.reduce((sum, c) => sum + 9 * c + 1, 0) + 7;
+    const full = count([[3, 32, 64, 7], [64, 32, 128, 6], [128, 64, 256, 5], [256, 128, 512, 4], [512, 256, 512, 4], [512, 256, 512, 4], [1024, 256, 512, 4], [1024, 128, 256, 4], [512, 64, 128, 5], [256, 32, 64, 6], [128, 16, 64, 7]], [64, 64, 128, 256, 512, 512]);
+    const small = count([[3, 7], [64, 6], [64, 5], [64, 4], [64, 4], [64, 4], [128, 4], [128, 4], [128, 5], [128, 6], [128, 7]].map(([i, l]) => [i, 16, 64, l]), Array(6).fill(64));
+    // The files of 176.3 and 4.7 MB hold four bytes per weight, plus some bookkeeping.
+    expect(full / 1e6).toBeCloseTo(44.0, 1);
+    expect(small / 1e6).toBeCloseTo(1.13, 1);
+  });
+  it("SegNeXt-T, the part that reads the picture", () => {
+    const body = [[32, 3, 8], [64, 3, 8], [160, 5, 4], [256, 2, 4]].map(([f, n, r], i) => `${i ? `conv ${f} s2` : "conv 16 s2 > batchnorm > gelu > conv 32 s2"} > batchnorm > ${times(n, `segnext ${r}`)}`).join(" > ");
+    expect(weights(`${body} > globalavg > layernorm`) / 1e6).toBeCloseTo(4.2, 1);
+  });
   it("Ouro 1.4B", () => {
     // Word tables for reading and writing, and the little layer that decides when to stop.
     const body = big(2048, "LoopedTransformer", { layers: 24, heads: 16, inner: 5632 });

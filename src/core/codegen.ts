@@ -5,6 +5,9 @@ import { LLM_KERAS, LLM_TORCH } from "./llmCode";
 import { MIXING_KERAS, MIXING_TORCH } from "./mixingCode";
 import { FRONTIER_KERAS, FRONTIER_TORCH } from "./frontierCode";
 import { RECENT_KERAS, RECENT_TORCH } from "./recentCode";
+import { CLASSICS_KERAS, CLASSICS_TORCH } from "./classicsCode";
+import { MOBILES_KERAS, MOBILES_TORCH } from "./mobilesCode";
+import { SEGMENT_KERAS, SEGMENT_TORCH } from "./segmentCode";
 import { BACKBONES_KERAS, BACKBONES_TORCH } from "./backbonesCode";
 import { PICTURES_KERAS, PICTURES_TORCH } from "./picturesCode";
 import { ATTENTION_KERAS, ATTENTION_TORCH } from "./attentionCode";
@@ -302,6 +305,9 @@ const TORCH_HELPERS: Record<string, string> = {
   ...PICTURES_TORCH,
   ...ATTENTION_TORCH,
   ...MEMORY_TORCH,
+  ...CLASSICS_TORCH,
+  ...MOBILES_TORCH,
+  ...SEGMENT_TORCH,
   ...LLM_TORCH,
   conv_block: `
 def conv_block(inputs, outputs, kernel=1, stride=1):
@@ -464,6 +470,9 @@ const KERAS_HELPERS: Record<string, string> = {
   ...PICTURES_KERAS,
   ...ATTENTION_KERAS,
   ...MEMORY_KERAS,
+  ...CLASSICS_KERAS,
+  ...MOBILES_KERAS,
+  ...SEGMENT_KERAS,
   ...LLM_KERAS,
   positions: `
 def positions(length, width):

@@ -330,6 +330,31 @@ function BlockMark({ type, params, x, y, w, h }: { type: LayerType; params: Para
       return <g>{[0.12, 0.42, 0.72].map((u) => <g key={u}>{box(u, 0.56, 0.16, 0.16, "g-solid")}<path className="g-line" d={`M${at(u - 0.05, 0.64)} C${at(u, 0.36)} ${at(u + 0.16, 0.36)} ${at(u + 0.21, 0.64)}`} /></g>)}<path className="g-line" d={`M${at(0.06, 0.64)} C${at(0.06, 0.02)} ${at(0.94, 0.02)} ${at(0.94, 0.64)}`} /></g>;
     case "RestormerBlock":
       return <g>{[0.14, 0.34, 0.54, 0.74].map((u, i) => box(u, 0.14, 0.13, 0.72, i % 2 ? "g-line" : "g-solid"))}<path className="g-line" d={`M${at(0.2, 0.1)} C${at(0.3, -0.04)} ${at(0.5, -0.04)} ${at(0.6, 0.1)}`} /></g>;
+    case "NormFreeStage":
+      // A filter whose weights are balanced around their middle.
+      return <g>{range(3).map((i) => box(0.16 + i * 0.25, 0.18, 0.18, 0.64, i === 1 ? "g-solid" : "g-window"))}<path className="g-line" d={`M${at(0.06, 0.5)} H${x + w * 0.94}`} /></g>;
+    case "HighResolution":
+      // Full, half and quarter size next to each other, all connected.
+      return <g><path className="g-line" d={`M${at(0.3, 0.3)} L${at(0.62, 0.62)} M${at(0.3, 0.3)} H${x + w * 0.9} M${at(0.34, 0.84)} L${at(0.62, 0.3)}`} />{box(0.08, 0.1, 0.4, 0.4, "g-solid")}{box(0.56, 0.52, 0.24, 0.24)}{box(0.2, 0.74, 0.14, 0.14)}</g>;
+    case "UniRepLKBlock":
+      return <g>{box(0.08, 0.08, 0.84, 0.84)}{params.kernel === "3" ? null : range(9).map((i) => <rect key={i} className={i === 4 ? "g-solid" : "g-window"} x={x + w * (0.2 + (i % 3) * 0.245)} y={y + h * (0.2 + Math.floor(i / 3) * 0.245)} width={w * 0.11} height={h * 0.11} rx={1} />)}</g>;
+    case "SeparableUnit":
+      // Filter each map alone, then mix them.
+      return <g>{box(0.1, 0.3, 0.38, 0.38)}<path className="g-line" d={`M${at(0.54, 0.49)} H${x + w * 0.72}`} />{box(0.76, 0.42, 0.14, 0.14, "g-solid")}</g>;
+    case "MobileOneBlock":
+      // Many copies of one filter, joined at the bottom.
+      return <g>{range(4).map((i) => box(0.09 + i * 0.22, 0.2, 0.16, 0.24, "g-line"))}<path className="g-line" d={range(4).map((i) => `M${at(0.17 + i * 0.22, 0.44)} L${at(0.5, 0.68)}`).join(" ")} />{box(0.42, 0.66, 0.16, 0.2, "g-solid")}</g>;
+    case "PartialConvBlock":
+      // One channel in four is filtered.
+      return <g>{range(4).map((i) => box(0.1 + i * 0.21, 0.14, 0.16, 0.72, i ? "g-line" : "g-solid"))}</g>;
+    case "RepViTBlock":
+      return <g>{box(0.1, 0.12, 0.36, 0.36)}{box(0.23, 0.25, 0.1, 0.1, "g-solid")}<path className="g-line" d={`M${at(0.54, 0.7)} L${at(0.62, 0.54)} H${x + w * 0.82} L${at(0.9, 0.7)} L${at(0.82, 0.86)} H${x + w * 0.62} Z`} /></g>;
+    case "AtrousPyramid":
+      return <g>{[0.44, 0.24, 0.04].flatMap((a) => [a, 0.44, 0.88 - a].flatMap((u) => [a, 0.44, 0.88 - a].map((v) => [u, v]))).filter(([u, v], i, all) => all.findIndex(([a, b]) => a === u && b === v) === i).map(([u, v]) => box(u, v, 0.12, 0.12, u === 0.44 && v === 0.44 ? "g-solid" : "g-window"))}</g>;
+    case "NestedUBlock":
+      return <g><path className="g-line" d={`M${at(0.1, 0.12)} V${y + h * 0.88} H${x + w * 0.9} V${y + h * 0.12}`} /><path className="g-line" d={`M${at(0.34, 0.3)} V${y + h * 0.64} H${x + w * 0.66} V${y + h * 0.3}`} />{box(0.44, 0.58, 0.12, 0.12, "g-solid")}</g>;
+    case "StripAttention":
+      return <g>{box(0.05, 0.45, 0.9, 0.1)}{box(0.45, 0.05, 0.1, 0.9)}{box(0.2, 0.28, 0.6, 0.08)}{box(0.28, 0.2, 0.08, 0.6)}{box(0.43, 0.43, 0.14, 0.14, "g-solid")}</g>;
     case "AreaAttention": {
       const strips = Math.min(6, Math.max(1, Number(params.areas)));
       return (
@@ -468,6 +493,16 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
     case "Codebook":
     case "ResidualGroup":
     case "RestormerBlock":
+    case "NormFreeStage":
+    case "HighResolution":
+    case "UniRepLKBlock":
+    case "SeparableUnit":
+    case "MobileOneBlock":
+    case "PartialConvBlock":
+    case "RepViTBlock":
+    case "AtrousPyramid":
+    case "NestedUBlock":
+    case "StripAttention":
     case "AreaAttention":
     case "SwinBlock":
     case "PatchMerge":
