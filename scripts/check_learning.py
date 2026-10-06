@@ -29,7 +29,7 @@ from torch import nn
 
 torch.set_num_threads(2)
 SLACK_SCORE, SLACK_COST = 0.6, 3.0  # keep 60% of the score; at most three times the time
-SLOW_STARTERS = {"inception": 2, "lstm": 5, "nin": 2, "squeezenet": 4, "vgg": 3}  # these sit still for a while before they learn, so they get more steps
+SLOW_STARTERS = {"inception": 2, "inceptionnext": 4, "lstm": 5, "nin": 2, "perceiver": 4, "squeezenet": 4, "vgg": 3}  # these sit still for a while before they learn, so they get more steps
 SKIP = {"alexnet_full"}  # its original size is for show, and far too slow here
 
 folder = pathlib.Path(sys.argv[1]).resolve()

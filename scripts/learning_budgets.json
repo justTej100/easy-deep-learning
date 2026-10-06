@@ -1,7 +1,19 @@
 {
+  "aft": {
+    "score": 0.651,
+    "cost": 0.69
+  },
+  "albert": {
+    "score": 0.429,
+    "cost": 0.12
+  },
   "alexnet": {
     "score": 0.57,
     "cost": 3.86
+  },
+  "attention_unet": {
+    "score": 0.869,
+    "cost": 5.05
   },
   "autoencoder": {
     "score": 0.762,
@@ -15,9 +27,21 @@
     "score": 0.866,
     "cost": 1.27
   },
+  "bloom": {
+    "score": 0.871,
+    "cost": 0.9
+  },
+  "cait": {
+    "score": 0.633,
+    "cost": 3.73
+  },
   "canon": {
     "score": 0.909,
     "cost": 0.57
+  },
+  "capsnet": {
+    "score": 1.0,
+    "cost": 2.02
   },
   "cbam": {
     "score": 1.0,
@@ -39,9 +63,25 @@
     "score": 0.742,
     "cost": 3.92
   },
+  "coordattention": {
+    "score": 1.0,
+    "cost": 11.77
+  },
   "deepseek": {
-    "score": 0.621,
-    "cost": 1.4
+    "score": 0.876,
+    "cost": 2.29
+  },
+  "deepseek_moe": {
+    "score": 0.899,
+    "cost": 1.77
+  },
+  "deepseek_v2": {
+    "score": 0.876,
+    "cost": 1.16
+  },
+  "deepseek_v32": {
+    "score": 0.889,
+    "cost": 1.5
   },
   "deepseek_v4": {
     "score": 0.908,
@@ -54,6 +94,10 @@
   "deltaproduct": {
     "score": 0.908,
     "cost": 2.79
+  },
+  "denoising_autoencoder": {
+    "score": 0.699,
+    "cost": 0.15
   },
   "densenet": {
     "score": 0.941,
@@ -71,6 +115,10 @@
     "score": 0.845,
     "cost": 7.06
   },
+  "ecanet": {
+    "score": 1.0,
+    "cost": 11.04
+  },
   "efficientnet": {
     "score": 1.0,
     "cost": 11.26
@@ -86,6 +134,10 @@
   "espcn": {
     "score": 0.815,
     "cost": 0.41
+  },
+  "falcon_h1": {
+    "score": 0.909,
+    "cost": 1.8
   },
   "fnet": {
     "score": 0.517,
@@ -106,6 +158,18 @@
   "ghostnet": {
     "score": 1.0,
     "cost": 2.49
+  },
+  "glm130b": {
+    "score": 0.851,
+    "cost": 1.28
+  },
+  "glm45": {
+    "score": 0.867,
+    "cost": 2.86
+  },
+  "glm5": {
+    "score": 0.857,
+    "cost": 1.29
   },
   "gmlp": {
     "score": 0.664,
@@ -131,6 +195,14 @@
     "score": 0.899,
     "cost": 1.28
   },
+  "h3": {
+    "score": 0.912,
+    "cost": 1.27
+  },
+  "han": {
+    "score": 0.969,
+    "cost": 0.25
+  },
   "highway": {
     "score": 0.953,
     "cost": 0.14
@@ -143,6 +215,10 @@
     "score": 0.48,
     "cost": 21.28
   },
+  "inceptionnext": {
+    "score": 1.0,
+    "cost": 4.94
+  },
   "jamba": {
     "score": 0.906,
     "cost": 4.9
@@ -154,6 +230,10 @@
   "kan": {
     "score": 0.914,
     "cost": 0.21
+  },
+  "kimi_k2": {
+    "score": 0.854,
+    "cost": 1.7
   },
   "kimi_k3": {
     "score": 0.911,
@@ -175,9 +255,21 @@
     "score": 0.576,
     "cost": 1.03
   },
+  "linformer": {
+    "score": 0.866,
+    "cost": 0.26
+  },
   "llama": {
     "score": 0.887,
     "cost": 0.91
+  },
+  "longformer": {
+    "score": 0.904,
+    "cost": 1.08
+  },
+  "lru": {
+    "score": 0.906,
+    "cost": 1.29
   },
   "lstm": {
     "score": 0.896,
@@ -199,6 +291,10 @@
     "score": 0.93,
     "cost": 7.18
   },
+  "maxout": {
+    "score": 0.715,
+    "cost": 0.09
+  },
   "maxvit": {
     "score": 0.996,
     "cost": 7.11
@@ -206,6 +302,18 @@
   "mhc": {
     "score": 0.904,
     "cost": 3.52
+  },
+  "mimo_v2_flash": {
+    "score": 0.906,
+    "cost": 1.57
+  },
+  "mingru": {
+    "score": 0.892,
+    "cost": 0.78
+  },
+  "minimax_01": {
+    "score": 0.884,
+    "cost": 2.6
   },
   "mistral": {
     "score": 0.903,
@@ -227,6 +335,14 @@
     "score": 0.977,
     "cost": 1.93
   },
+  "mobilenetv4": {
+    "score": 1.0,
+    "cost": 5.48
+  },
+  "mobilevit": {
+    "score": 0.996,
+    "cost": 5.84
+  },
   "nafnet": {
     "score": 0.727,
     "cost": 2.55
@@ -235,9 +351,21 @@
     "score": 0.906,
     "cost": 1.68
   },
+  "ngpt": {
+    "score": 0.863,
+    "cost": 1.44
+  },
   "nin": {
     "score": 0.57,
     "cost": 3.23
+  },
+  "nonlocal": {
+    "score": 0.793,
+    "cost": 5.7
+  },
+  "nsa": {
+    "score": 0.897,
+    "cost": 1.44
   },
   "olmo2": {
     "score": 0.912,
@@ -247,9 +375,17 @@
     "score": 0.687,
     "cost": 2.37
   },
+  "perceiver": {
+    "score": 0.621,
+    "cost": 2.57
+  },
   "perceptron": {
     "score": 0.941,
     "cost": 0.02
+  },
+  "performer": {
+    "score": 0.667,
+    "cost": 6.2
   },
   "photo_cnn": {
     "score": 0.973,
@@ -259,6 +395,18 @@
     "score": 0.387,
     "cost": 2.33
   },
+  "primer": {
+    "score": 0.884,
+    "cost": 0.97
+  },
+  "product_memory": {
+    "score": 0.64,
+    "cost": 1.73
+  },
+  "qrnn": {
+    "score": 0.874,
+    "cost": 0.4
+  },
   "qwen3": {
     "score": 0.907,
     "cost": 1.09
@@ -267,13 +415,25 @@
     "score": 0.91,
     "cost": 3.28
   },
+  "rcan": {
+    "score": 0.883,
+    "cost": 5.11
+  },
   "regnet": {
     "score": 1.0,
     "cost": 6.03
   },
+  "replknet": {
+    "score": 0.902,
+    "cost": 5.86
+  },
   "repvgg": {
     "score": 1.0,
     "cost": 4.41
+  },
+  "res2net": {
+    "score": 1.0,
+    "cost": 5.45
   },
   "resnet": {
     "score": 1.0,
@@ -287,6 +447,10 @@
     "score": 1.0,
     "cost": 8.79
   },
+  "restormer": {
+    "score": 0.911,
+    "cost": 12.7
+  },
   "retnet": {
     "score": 0.914,
     "cost": 1.07
@@ -294,6 +458,10 @@
   "review_transformer": {
     "score": 0.398,
     "cost": 0.06
+  },
+  "rwkv4": {
+    "score": 0.901,
+    "cost": 1.58
   },
   "rwkv7": {
     "score": 0.912,
@@ -303,6 +471,10 @@
     "score": 0.8,
     "cost": 0.56
   },
+  "segformer": {
+    "score": 0.5,
+    "cost": 2.05
+  },
   "senet": {
     "score": 1.0,
     "cost": 6.66
@@ -310,6 +482,22 @@
   "shufflenet": {
     "score": 1.0,
     "cost": 1.53
+  },
+  "siren": {
+    "score": 0.956,
+    "cost": 0.03
+  },
+  "sknet": {
+    "score": 1.0,
+    "cost": 11.34
+  },
+  "smollm3": {
+    "score": 0.899,
+    "cost": 1.37
+  },
+  "sparse_transformer": {
+    "score": 0.806,
+    "cost": 0.84
   },
   "spiral_mlp": {
     "score": 0.93,
@@ -347,6 +535,10 @@
     "score": 0.823,
     "cost": 1.43
   },
+  "van": {
+    "score": 0.887,
+    "cost": 19.91
+  },
   "vgg": {
     "score": 1.0,
     "cost": 3.74
@@ -362,6 +554,10 @@
   "vit5": {
     "score": 0.672,
     "cost": 4.55
+  },
+  "vq_vae": {
+    "score": 0.867,
+    "cost": 1.36
   },
   "wave_gru": {
     "score": 0.989,
