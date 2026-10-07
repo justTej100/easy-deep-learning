@@ -32,6 +32,8 @@ import { RECENT_DEFS } from "./recent";
 import { CLASSICS_DEFS } from "./classics";
 import { MOBILES_DEFS } from "./mobiles";
 import { SEGMENT_DEFS } from "./segment";
+import { DETECT_DEFS } from "./detect";
+import { GENERATE_DEFS } from "./generate";
 import { BACKBONES_DEFS } from "./backbones";
 import { PICTURES_DEFS } from "./pictures";
 import { ATTENTION_DEFS } from "./attention";
@@ -1030,6 +1032,8 @@ const DEFS: LayerDef[] = [
   ...CLASSICS_DEFS,
   ...MOBILES_DEFS,
   ...SEGMENT_DEFS,
+  ...DETECT_DEFS,
+  ...GENERATE_DEFS,
 ];
 
 export const LAYERS = Object.fromEntries(DEFS.map((d) => [d.type, d])) as Record<LayerType, LayerDef>;

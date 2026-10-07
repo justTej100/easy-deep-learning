@@ -236,6 +236,50 @@ const INSIDE: Partial<Record<LayerType, Lane | ((p: Params, same: boolean) => La
     plus("Batch norm", split("Add", [split("Multiply", ["1×1 filters > GELU > One 5×5 filter per channel", split("Add", "", "Strips of 7", "Strips of 11", "Strips of 21"), "1×1 filters"], "1×1 filters > GELU"), "1×1 filters"], ""), "Volume dial per channel"),
     plus(`Batch norm > 1×1 filters, ${p.ratio}× wider > One 3×3 filter per channel > GELU > 1×1 filters, back to size > Volume dial per channel`),
   ],
+  CrossStageBlock: (p) => {
+    const pair = "1×1 filters > 3×3 filters";
+    return [split("Stack", ["1×1 filters, half the channels", p.add ? plus(pair) : pair, ...optional(Number(p.depth) > 1, `Repeat ${p.depth} times`)], "1×1 filters, half the channels"), "1×1 filters"];
+  },
+  DecoupledHead: (p) => {
+    const convs = `3×3 filters${Number(p.depth) > 1 ? `, ${p.depth} times` : ""}`;
+    return ["1×1 filters", split("Stack", `What is it? > ${convs}`, `Where is it? > ${convs}`)];
+  },
+  ELANBlock: (p) => {
+    const steps = p.style === "neck" ? 2 * Number(p.rounds) : Number(p.rounds);
+    const step = p.style === "neck" ? "3×3 filters" : "3×3 filters, twice";
+    return [split("Stack", "1×1 filters", "1×1 filters", ...Array.from({ length: Math.min(steps, 3) }, (_, i) => ["1×1 filters", ...Array(i + 1).fill(step)].join(" > "))), ...optional(steps > 3, `Stack all ${steps} results along the chain`), "1×1 filters"];
+  },
+  TwoWayDown: (p) =>
+    p.style === "full"
+      ? [split("Stack", "1×1 filters > 3×3 filters, step 2", "Max pool, half the size > 1×1 filters")]
+      : ["Average each pixel with its neighbors > Split the channels in half", split("Stack", "3×3 filters, step 2", "Max pool, half the size > 1×1 filters")],
+  GELANBlock: ["1×1 filters", split("Stack", "", "Half the channels > Two-path block > 3×3 filters", "Half the channels > Two-path block > 3×3 filters > Two-path block > 3×3 filters"), "1×1 filters"],
+  InvertedCSP: (p) => [
+    "1×1 filters",
+    split("Stack", "", ["Half the channels", plus("One 3×3 filter per channel > 1×1 filters, 2× wider", ...(p.wide ? [split("Add", "One 7×7 filter per channel", "One 3×3 filter per channel")] : ["One 3×3 filter per channel"]), "1×1 filters, narrow again > One 3×3 filter per channel")]),
+    ...optional(Number(p.depth) > 1, `Keep adding, ${p.depth} rounds`),
+    "1×1 filters",
+  ],
+  SeparateDown: (p) => `1×1 filters > Batch norm, SiLU > One 3×3 filter per channel${p.stride === 1 ? "" : `, step ${p.stride}`} > Batch norm`,
+  GaussianSample: [split("Pick a random point", "Dense: the middle", "Dense: the spread"), "In training, pull it toward the center"],
+  FiniteScalar: "Squash into a fixed range > Round to a few values > Scale to between -1 and 1",
+  MaskedEncoder: (p) => [
+    `Hide ${Math.round(Number(p.hide) * 100)}% of the tiles while training`,
+    plus("Normalize > Every visible tile looks at every visible tile"),
+    plus(`Normalize > Dense, ${p.inner} wide > GELU > Dense, back to size`),
+    ...optional(Number(p.layers) > 1, `Repeat ${p.layers} times`),
+    `Normalize > Dense, to ${p.size} numbers > Put a learned vector in every gap`,
+  ],
+  LongSkipTransformer: (p) => {
+    const layers = Number(p.layers);
+    const half = p.far ? Math.floor(layers / 2) : 0;
+    const count = (k: number) => `${k} transformer layer${k === 1 ? "" : "s"}`;
+    return half ? [split("Join, last with first", `${count(half)} > One more in the middle`, "Keep what each early layer saw"), `${count(half)}, each with one of the kept results`] : [plus("Normalize > Every tile looks at every tile"), plus(`Normalize > Dense, ${p.inner} wide > GELU > Dense, back to size`), ...optional(layers > 1, `Repeat ${layers} times`)];
+  },
+  DiffusionBlock: (p, same) => [
+    split("Add", "Group norm > SiLU > 3×3 filters > Group norm > SiLU > 3×3 filters, zero at first", shortcut(same)),
+    ...(p.look ? [plus("Group norm > Every spot looks at every spot > 1×1 filters, zero at first")] : []),
+  ],
   Match: [split("Compare", "Data > Scale to length 1", "Captions > Scale to length 1"), "Multiply by a learned sharpness"],
   PatchMerge: "Normalize > Join every 2×2 pixels",
   SwinBlock: (p) => [plus(p.grid ? `Normalize > Group ${p.window}×${p.window} pixels spread over the picture > Attention inside each group` : `Normalize > ${p.shift ? "Slide the picture half a window > " : ""}Cut into ${p.window}×${p.window} windows > Attention inside each window${p.shift ? " > Slide back" : ""}`), DENSE_PART],

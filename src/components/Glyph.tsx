@@ -355,6 +355,25 @@ function BlockMark({ type, params, x, y, w, h }: { type: LayerType; params: Para
       return <g><path className="g-line" d={`M${at(0.1, 0.12)} V${y + h * 0.88} H${x + w * 0.9} V${y + h * 0.12}`} /><path className="g-line" d={`M${at(0.34, 0.3)} V${y + h * 0.64} H${x + w * 0.66} V${y + h * 0.3}`} />{box(0.44, 0.58, 0.12, 0.12, "g-solid")}</g>;
     case "StripAttention":
       return <g>{box(0.05, 0.45, 0.9, 0.1)}{box(0.45, 0.05, 0.1, 0.9)}{box(0.2, 0.28, 0.6, 0.08)}{box(0.28, 0.2, 0.08, 0.6)}{box(0.43, 0.43, 0.14, 0.14, "g-solid")}</g>;
+    case "CrossStageBlock":
+      return <g>{box(0.34, 0.16, 0.32, 0.28, "g-solid")}<path className="g-line" d={`M${at(0.06, 0.5)} H${x + w * 0.16} V${y + h * 0.3} H${x + w * 0.34} M${at(0.66, 0.3)} H${x + w * 0.84} V${y + h * 0.5} H${x + w * 0.94} M${at(0.16, 0.5)} V${y + h * 0.78} H${x + w * 0.84} V${y + h * 0.5}`} /></g>;
+    case "DecoupledHead":
+      return <g><path className="g-line" d={`M${at(0.06, 0.5)} H${x + w * 0.24} M${at(0.5, 0.22)} H${x + w * 0.24} V${y + h * 0.78} H${x + w * 0.5}`} /><circle className="g-solid" cx={x + w * 0.68} cy={y + h * 0.24} r={w * 0.13} />{box(0.52, 0.62, 0.34, 0.28, "g-line")}</g>;
+    case "ELANBlock":
+      return <g>{range(3).map((i) => <g key={i}>{box(0.1 + i * 0.3, 0.16, 0.2, 0.22, "g-solid")}<path className="g-line" d={`M${at(0.2 + i * 0.3, 0.38)} V${y + h * 0.72}`} /></g>)}<path className="g-line" d={`M${at(0.3, 0.27)} H${x + w * 0.4} M${at(0.6, 0.27)} H${x + w * 0.7}`} />{box(0.1, 0.72, 0.8, 0.14)}</g>;
+    case "TwoWayDown":
+      return <g>{box(0.08, 0.14, 0.34, 0.72, "g-line")}<path className="g-line" d={`M${at(0.42, 0.3)} H${x + w * 0.64} M${at(0.42, 0.7)} H${x + w * 0.64}`} />{box(0.64, 0.18, 0.22, 0.24, "g-solid")}{box(0.64, 0.58, 0.22, 0.24)}</g>;
+    case "GELANBlock":
+      return <g>{range(2).map((i) => <g key={i}>{box(0.3 + i * 0.34, 0.12, 0.22, 0.14, "g-solid")}{box(0.3 + i * 0.34, 0.32, 0.22, 0.14, "g-line")}<path className="g-line" d={`M${at(0.41 + i * 0.34, 0.46)} V${y + h * 0.72} M${at(0.18 + i * 0.34, 0.28)} H${x + w * (0.3 + i * 0.34)}`} /></g>)}<path className="g-line" d={`M${at(0.14, 0.28)} V${y + h * 0.72}`} />{box(0.08, 0.72, 0.8, 0.14)}</g>;
+    case "InvertedCSP":
+      return <g>{range(4).map((i) => box(0.1 + i * 0.21, 0.12, 0.16, 0.3, i % 2 ? "g-window" : "g-solid"))}<path className="g-line" d={range(4).map((i) => `M${at(0.18 + i * 0.21, 0.42)} L${at(0.5, 0.7)}`).join(" ")} />{box(params.wide ? 0.32 : 0.42, 0.7, params.wide ? 0.36 : 0.16, 0.16, "g-solid")}</g>;
+    case "SeparateDown":
+      return <g>{range(3).map((i) => <g key={i}>{box(0.1, 0.1 + i * 0.29, 0.24, 0.22, "g-line")}<path className="g-line" d={`M${at(0.34, 0.21 + i * 0.29)} H${x + w * 0.68}`} />{box(0.68, 0.15 + i * 0.29, 0.13, 0.12, "g-solid")}</g>)}</g>;
+    case "FiniteScalar":
+      // A slope that is rounded to a few steps.
+      return <g><path className="g-wire" fill="none" d={`M${at(0.1, 0.9)} L${at(0.9, 0.1)}`} /><path className="g-line g-thick" fill="none" d={`M${at(0.1, 0.8)} H${x + w * 0.3} V${y + h * 0.6} H${x + w * 0.5} V${y + h * 0.4} H${x + w * 0.7} V${y + h * 0.2} H${x + w * 0.9}`} /></g>;
+    case "DiffusionBlock":
+      return <g>{range(16).map((i) => <rect key={i} className="g-solid" opacity={i % 4 === 0 ? [0.9, 0.2, 0.7, 0.3][i / 4] : i % 4 === 1 ? [0.3, 0.8, 0.35, 0.7][(i - 1) / 4] : 0.55} x={x + w * (0.12 + (i % 4) * 0.195)} y={y + h * (0.12 + Math.floor(i / 4) * 0.195)} width={w * 0.165} height={h * 0.165} rx={1} />)}</g>;
     case "AreaAttention": {
       const strips = Math.min(6, Math.max(1, Number(params.areas)));
       return (
@@ -503,6 +522,15 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
     case "AtrousPyramid":
     case "NestedUBlock":
     case "StripAttention":
+    case "CrossStageBlock":
+    case "DecoupledHead":
+    case "ELANBlock":
+    case "TwoWayDown":
+    case "GELANBlock":
+    case "InvertedCSP":
+    case "SeparateDown":
+    case "FiniteScalar":
+    case "DiffusionBlock":
     case "AreaAttention":
     case "SwinBlock":
     case "PatchMerge":
@@ -825,6 +853,25 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
           {range(5).map((i) => <rect key={i} className="g-hollow" x={CX - 50} y={CY - 45 + i * 20} width={20} height={10} rx={5} />)}
           <rect className="g-solid" x={CX + 14} y={CY - 27} width={36} height={14} rx={7} />
           <rect className="g-hollow" x={CX + 14} y={CY + 15} width={36} height={14} rx={7} />
+        </g>
+      );
+    case "GaussianSample":
+      // A bell curve and the point that was drawn from it.
+      return (
+        <g>
+          <path className="g-axis" d={`M${CX - 48} ${CY + 26} H${CX + 48}`} />
+          <path className="g-line g-thick" fill="none" d={`M${range(49).map((i) => `${CX - 48 + i * 2} ${(CY + 26 - 56 * Math.exp(-(((i - 24) / 9) ** 2))).toFixed(1)}`).join(" L")}`} />
+          <circle className="g-dot" cx={CX + 14} cy={CY + 26} r={5} />
+        </g>
+      );
+    case "MaskedEncoder":
+      // Most of the tiles are missing.
+      return <g>{range(16).map((i) => <rect key={i} className={[1, 6, 8, 15].includes(i) ? "g-solid" : "g-hollow"} opacity={[1, 6, 8, 15].includes(i) ? 1 : 0.4} x={CX - 38 + (i % 4) * 20} y={CY - 38 + Math.floor(i / 4) * 20} width={16} height={16} rx={2} />)}</g>;
+    case "LongSkipTransformer":
+      return (
+        <g>
+          {range(5).map((i) => <rect key={i} className="g-solid" x={CX - 50 + i * 22} y={CY - 4} width={12} height={36} rx={3} />)}
+          <path className="g-line g-thick" fill="none" d={`M${CX - 44} ${CY - 8} C${CX - 44} ${CY - 52} ${CX + 44} ${CY - 52} ${CX + 44} ${CY - 8} M${CX - 22} ${CY - 8} C${CX - 22} ${CY - 30} ${CX + 22} ${CY - 30} ${CX + 22} ${CY - 8}`} />
         </g>
       );
     case "Canon":

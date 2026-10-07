@@ -322,6 +322,66 @@ describe("published weight counts", () => {
     const body = [[32, 3, 8], [64, 3, 8], [160, 5, 4], [256, 2, 4]].map(([f, n, r], i) => `${i ? `conv ${f} s2` : "conv 16 s2 > batchnorm > gelu > conv 32 s2"} > batchnorm > ${times(n, `segnext ${r}`)}`).join(" > ");
     expect(weights(`${body} > globalavg > layernorm`) / 1e6).toBeCloseTo(4.2, 1);
   });
+  describe("detectors, block by block", () => {
+    const at = (type: LayerType, i: number, params: Params) => LAYERS[type].params([{ shape: [i, 64, 64] }], { ...LAYERS[type].defaults, ...params }, netContext(resolveData({ id: "shapes" })));
+    const conv = (i: number, filters: number, k = 1) => at("ConvBlock", i, { filters, kernel: String(k) });
+    const plain = (i: number, o: number) => i * o + o;
+    it("YOLOX-S", () => {
+      const csp = (i: number, filters: number, depth = 1) => at("CrossStageBlock", i, { filters, depth });
+      const body = conv(12, 32, 3) + conv(32, 64, 3) + csp(64, 64) + conv(64, 128, 3) + csp(128, 128, 3) + conv(128, 256, 3) + csp(256, 256, 3) + conv(256, 512, 3) + at("PyramidPool", 512, {}) + csp(512, 512);
+      const neck = conv(512, 256) + csp(512, 256) + conv(256, 128) + csp(256, 128) + conv(128, 128, 3) + csp(256, 256) + conv(256, 256, 3) + csp(512, 512);
+      const heads = [128, 256, 512].reduce((sum, i) => sum + at("DecoupledHead", i, { filters: 128 }) + plain(128, 85), 0);
+      expect((body + neck + heads) / 1e6).toBeCloseTo(9.0, 1);
+    });
+    it("YOLOv7", () => {
+      const elan = (i: number, filters: number, inner: number, style = "backbone") => at("ELANBlock", i, { filters, inner, style });
+      const down = (i: number, filters: number) => at("TwoWayDown", i, { filters, style: "full" });
+      const body = conv(3, 32, 3) + conv(32, 64, 3) + conv(64, 64, 3) + conv(64, 128, 3) + elan(128, 256, 64) + down(256, 256) + elan(256, 512, 128) + down(512, 512) + elan(512, 1024, 256) + down(1024, 1024) + elan(1024, 1024, 256);
+      const pool = 3 * conv(1024, 512) + 2 * conv(512, 512, 3) + conv(512, 512) + conv(2048, 512);
+      const neck = conv(512, 256) + conv(1024, 256) + elan(512, 256, 256, "neck") + conv(256, 128) + conv(512, 128) + elan(256, 128, 128, "neck") + down(128, 256) + elan(512, 256, 256, "neck") + down(256, 512) + elan(1024, 512, 512, "neck");
+      // While training, the last convolutions have a 1×1 one alongside, and the outputs two small lists of numbers.
+      const heads = [128, 256, 512].reduce((sum, i) => sum + conv(i, 2 * i, 3) + conv(i, 2 * i) + plain(2 * i, 255) + 2 * i + 255, 0);
+      expect(body + pool + neck + heads).toBe(37_622_682);
+    });
+    it("YOLOv9-C", () => {
+      const gelan = (i: number, filters: number, inner: number) => at("GELANBlock", i, { filters, inner });
+      const down = (d: number) => at("TwoWayDown", d, { filters: d, style: "split" });
+      const body = conv(3, 64, 3) + conv(64, 128, 3) + gelan(128, 256, 128) + down(256) + gelan(256, 512, 256) + down(512) + gelan(512, 512, 512) + down(512) + gelan(512, 512, 512) + at("PyramidPool", 512, {});
+      const neck = gelan(1024, 512, 512) + gelan(1024, 256, 256) + down(256) + gelan(768, 512, 512) + down(512) + gelan(1024, 512, 512);
+      const heads = [256, 512, 512].reduce((sum, i) => sum + conv(i, 64, 3) + conv(64, 64, 3) + plain(64, 64) + conv(i, 256, 3) + conv(256, 256, 3) + plain(256, 80), 16);
+      expect(body + neck + heads).toBe(25_590_912);
+    });
+    it("YOLOv10-N", () => {
+      const csp = (i: number, filters: number, depth = 1) => at("CSPBlock", i, { filters, depth });
+      const down = (i: number, filters: number) => at("SeparateDown", i, { filters });
+      const body = conv(3, 16, 3) + conv(16, 32, 3) + csp(32, 32) + conv(32, 64, 3) + csp(64, 64, 2) + down(64, 128) + csp(128, 128, 2) + down(128, 256) + csp(256, 256) + at("PyramidPool", 256, {}) + at("AttentionCSP", 256, { depth: 1 });
+      const neck = csp(384, 128) + csp(192, 64) + conv(64, 64, 3) + csp(192, 128) + down(128, 128) + at("InvertedCSP", 384, { filters: 256 });
+      const each = (d: number) => 11 * d; // a 3×3 filter per channel and its norm
+      const heads = [64, 128, 256].reduce((sum, i) => sum + conv(i, 64, 3) + conv(64, 64, 3) + plain(64, 64) + each(i) + conv(i, 80) + each(80) + conv(80, 80) + plain(80, 80), 16);
+      expect((body + neck + heads) / 1e6).toBeCloseTo(2.3, 1);
+    });
+  });
+  it("U-ViT-S/2 for CIFAR-10", () => {
+    const d = 512;
+    const layers = LAYERS.LongSkipTransformer.params([{ shape: [257, d] }], { layers: 13, heads: 8, inner: 4 * d, far: true }, netContext(resolveData({ id: "cifar10" })));
+    expect((layers + (12 * d + d) + 257 * d + 2 * d + (12 * d + 12) + 84) / 1e6).toBeCloseTo(44.26, 2); // the paper says 44M
+  });
+  it("Masked Autoencoder, ViT-B encoder", () => {
+    const [d, size] = [768, 512];
+    const layers = LAYERS.MaskedEncoder.params([{ shape: [197, d] }], { layers: 12, heads: 12, inner: 4 * d, hide: 0.75, size }, netContext(resolveData({ id: "cifar10" })));
+    // Without the step to the second half; with tiles, positions, class token and a classifier it is ViT-B/16.
+    expect(layers - (d * size + size) - size + (768 * d + d) + 197 * d + d + 1000 * d + 1000).toBe(86_567_656);
+  });
+  it("DDPM for CIFAR-10", () => {
+    const c = 128;
+    const conv = (i: number, o: number) => 9 * i * o + o;
+    // The amount of noise enters every block through a dense layer, which our block leaves out.
+    const made = (i: number, o: number, look = false) => LAYERS.DiffusionBlock.params([{ shape: [i, 8, 8] }], { filters: o, groups: 32, look }, netContext(resolveData({ id: "cifar10" }))) + 512 * o + o;
+    const down = made(c, c) * 2 + conv(c, c) + made(c, 256, true) + made(256, 256, true) + conv(256, 256) + 2 * made(256, 256) + conv(256, 256) + 2 * made(256, 256);
+    const up = 3 * made(512, 256) + conv(256, 256) + 3 * made(512, 256) + conv(256, 256) + 2 * made(512, 256, true) + made(384, 256, true) + conv(256, 256) + made(384, c) + 2 * made(256, c);
+    const total = conv(3, c) + (c * 512 + 512) + (512 * 512 + 512) + down + made(256, 256, true) + made(256, 256) + up + 2 * c + conv(c, 3);
+    expect(total / 1e6).toBeCloseTo(35.7, 1);
+  });
   it("Ouro 1.4B", () => {
     // Word tables for reading and writing, and the little layer that decides when to stop.
     const body = big(2048, "LoopedTransformer", { layers: 24, heads: 16, inner: 5632 });
