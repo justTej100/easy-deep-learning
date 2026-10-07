@@ -34,6 +34,10 @@ import { MOBILES_DEFS } from "./mobiles";
 import { SEGMENT_DEFS } from "./segment";
 import { DETECT_DEFS } from "./detect";
 import { GENERATE_DEFS } from "./generate";
+import { PYRAMIDS_DEFS } from "./pyramids";
+import { HYBRIDS_DEFS } from "./hybrids";
+import { DYNAMIC_DEFS } from "./dynamic";
+import { FREQUENCY_DEFS } from "./frequency";
 import { BACKBONES_DEFS } from "./backbones";
 import { PICTURES_DEFS } from "./pictures";
 import { ATTENTION_DEFS } from "./attention";
@@ -1034,6 +1038,10 @@ const DEFS: LayerDef[] = [
   ...SEGMENT_DEFS,
   ...DETECT_DEFS,
   ...GENERATE_DEFS,
+  ...PYRAMIDS_DEFS,
+  ...HYBRIDS_DEFS,
+  ...DYNAMIC_DEFS,
+  ...FREQUENCY_DEFS,
 ];
 
 export const LAYERS = Object.fromEntries(DEFS.map((d) => [d.type, d])) as Record<LayerType, LayerDef>;

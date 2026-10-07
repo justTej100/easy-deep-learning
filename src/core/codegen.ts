@@ -10,6 +10,10 @@ import { MOBILES_KERAS, MOBILES_TORCH } from "./mobilesCode";
 import { SEGMENT_KERAS, SEGMENT_TORCH } from "./segmentCode";
 import { DETECT_KERAS, DETECT_TORCH } from "./detectCode";
 import { GENERATE_KERAS, GENERATE_TORCH } from "./generateCode";
+import { PYRAMIDS_KERAS, PYRAMIDS_TORCH } from "./pyramidsCode";
+import { HYBRIDS_KERAS, HYBRIDS_TORCH } from "./hybridsCode";
+import { DYNAMIC_KERAS, DYNAMIC_TORCH } from "./dynamicCode";
+import { FREQUENCY_KERAS, FREQUENCY_TORCH } from "./frequencyCode";
 import { BACKBONES_KERAS, BACKBONES_TORCH } from "./backbonesCode";
 import { PICTURES_KERAS, PICTURES_TORCH } from "./picturesCode";
 import { ATTENTION_KERAS, ATTENTION_TORCH } from "./attentionCode";
@@ -312,6 +316,10 @@ const TORCH_HELPERS: Record<string, string> = {
   ...SEGMENT_TORCH,
   ...DETECT_TORCH,
   ...GENERATE_TORCH,
+  ...PYRAMIDS_TORCH,
+  ...HYBRIDS_TORCH,
+  ...DYNAMIC_TORCH,
+  ...FREQUENCY_TORCH,
   ...LLM_TORCH,
   conv_block: `
 def conv_block(inputs, outputs, kernel=1, stride=1):
@@ -479,6 +487,10 @@ const KERAS_HELPERS: Record<string, string> = {
   ...SEGMENT_KERAS,
   ...DETECT_KERAS,
   ...GENERATE_KERAS,
+  ...PYRAMIDS_KERAS,
+  ...HYBRIDS_KERAS,
+  ...DYNAMIC_KERAS,
+  ...FREQUENCY_KERAS,
   ...LLM_KERAS,
   positions: `
 def positions(length, width):

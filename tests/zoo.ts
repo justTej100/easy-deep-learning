@@ -80,4 +80,12 @@ export const ZOO: Record<string, Project> = {
   detect_yolo_odd: wired("odd", "Odd", "", { id: "digits" }, [["a", "Conv2d", { filters: 5 }], ["b", "TwoWayDown", { filters: 7, style: "full" }], ["c", "MaxPool2d", { size: 2, stride: 2 }], ["d", "TwoWayDown", { filters: 9, style: "split" }], ["e", "InvertedCSP", { filters: 7, depth: 1, wide: false }], ["f", "CrossStageBlock", { filters: 5, depth: 1, add: false }], ["g", "GlobalAvgPool"]], ["input>a>b>c>d>e>f>g>output"]).build(),
   image_generate: chain("cifar10", "conv 9 s3 pad0 > diffusionblock 6 3 > diffusionlook 6 2 > diffusionlook 10 1 > diffusionblock 10 5 > conv 5 1x1 > fsq 4096 > conv 6 1x1 > fsq 65536 > variational 7 0.01 > patches 2 12 > maskedencoder 2 3 7 0.6 10 > longskip 5 2 9 > longskip 1 5 4 > plainvit 2 1 6 > globalavg > variational 5 0"),
   image_rounded: chain("digits", "conv 3 > fsq 256 > conv 4 > fsq 1024 > conv 5 > fsq 16384 > flatten > dense 9 > variational 3 > rebuild"),
+  image_pyramids: chain("cifar10", "pvt 10 2 3 2 3 5 > pvt 9 3 1 1 1 2 > cvt 12 2 1 2 5 3 > cvt 9 3 2 1 3 1 > cvt 7 1 1 1 1 2 > globalavg"),
+  image_pyramids_windows: chain("cifar10", "cswin 12 3 2 2 2 7 > cswin 10 1 4 1 1 3 > davit 9 3 2 2 1 3 > davit 8 2 4 1 2 2 > cswin 6 1 4 2 2 5 > davit 5 1 2 1 1 7 > cswin 8 2 4 2 1 1 > globalavg"),
+  image_hybrids: chain("cifar10", "conv 12 s2 > efficientvit 3 7 2 > efficientvit 1 3 1 > nearuniformer 3 > uniformer 2 3 > botnet 25 2 3 > botnet 25 1 1 > pool > botnet 12 2 > convtokens 9 2 7 5 > sequencepool"),
+  image_hybrid_tokens: chain("digits", "conv 5 pad0 > pool 2 > botnet 16 2 2 > convtokens 6 1 > sequencepool"),
+  image_dynamic: chain("cifar10", "conv 12 5x5 s3 > involution 5 3 > rednet 20 2 3 5 > rednet 20 1 9 1 > resnest 24 2 3 > resnest 24 1 2 > resnest 9 1 1 > odconv 7 > odconv 10 2 3 > odconv 10 1 2"),
+  image_deformable: chain("cifar10", "conv 15 5x5 s3 > deformable 3 2 > deformable 1 5 > resnest 16 3 4 > deformable 16 1"),
+  image_frequency: chain("cifar10", "conv 12 5x5 s3 pad0 > globalfilter 3 > spatialshift 2 > hornet 3 5 > hornet 1 3 > conv 7 s3 > globalfilter 1 > spatialshift 1 > hornet 1 11 > conv 16 > hornet 5 9 > hornet 4 7 > patches 2 10 > resmlp 3 > resmlp 1 > globalavg"),
+  series_resmlp: chain("waves", "dense 9 > resmlp 2 > globalavg"),
 };

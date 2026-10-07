@@ -374,6 +374,47 @@ function BlockMark({ type, params, x, y, w, h }: { type: LayerType; params: Para
       return <g><path className="g-wire" fill="none" d={`M${at(0.1, 0.9)} L${at(0.9, 0.1)}`} /><path className="g-line g-thick" fill="none" d={`M${at(0.1, 0.8)} H${x + w * 0.3} V${y + h * 0.6} H${x + w * 0.5} V${y + h * 0.4} H${x + w * 0.7} V${y + h * 0.2} H${x + w * 0.9}`} /></g>;
     case "DiffusionBlock":
       return <g>{range(16).map((i) => <rect key={i} className="g-solid" opacity={i % 4 === 0 ? [0.9, 0.2, 0.7, 0.3][i / 4] : i % 4 === 1 ? [0.3, 0.8, 0.35, 0.7][(i - 1) / 4] : 0.55} x={x + w * (0.12 + (i % 4) * 0.195)} y={y + h * (0.12 + Math.floor(i / 4) * 0.195)} width={w * 0.165} height={h * 0.165} rx={1} />)}</g>;
+    case "PVTStage":
+      // A pyramid of maps, each smaller than the one below.
+      return <g>{[0.84, 0.6, 0.36].map((size, i) => box(0.5 - size / 2, 0.68 - i * 0.26, size, 0.19, i === 2 ? "g-solid" : "g-line"))}</g>;
+    case "CvTStage":
+      // Three small filters feed one look.
+      return <g>{[0.14, 0.42, 0.7].map((u) => <g key={u}>{box(u, 0.62, 0.17, 0.17, "g-window")}<path className="g-line" d={`M${at(u + 0.085, 0.6)} L${at(0.5, 0.3)}`} /></g>)}{box(0.41, 0.14, 0.18, 0.18, "g-solid")}</g>;
+    case "CSWinStage":
+      return <g>{box(0.4, 0.06, 0.2, 0.88)}{box(0.06, 0.4, 0.88, 0.2)}{box(0.4, 0.4, 0.2, 0.2, "g-solid")}</g>;
+    case "DaViTStage":
+      // Windows on the left, whole channels on the right.
+      return <g>{range(4).map((i) => box(0.08 + (i % 2) * 0.19, 0.3 + Math.floor(i / 2) * 0.21, 0.16, 0.18, i === 0 ? "g-solid" : "g-line"))}{[0.56, 0.7, 0.84].map((u, i) => box(u, 0.16, 0.09, 0.68, i === 1 ? "g-solid" : "g-line"))}</g>;
+    case "BoTBlock":
+      // A wide start and end, with every spot linked in between.
+      return <g>{box(0.1, 0.06, 0.8, 0.13)}{box(0.1, 0.81, 0.8, 0.13)}<path className="g-line" d={[0.28, 0.5, 0.72].flatMap((u) => [0.28, 0.5, 0.72].map((v) => `M${at(u, 0.34)} L${at(v, 0.66)}`)).join(" ")} />{[0.28, 0.5, 0.72].flatMap((u) => [0.34, 0.66].map((v) => <circle key={`${u}-${v}`} className="g-solid" cx={x + w * u} cy={y + h * v} r={w * 0.045} />))}</g>;
+    case "MultiScaleLinearBlock":
+      // Two sizes, read from one small table.
+      return <g>{box(0.08, 0.1, 0.16, 0.16, "g-solid")}{box(0.06, 0.5, 0.4, 0.4)}{box(0.68, 0.38, 0.24, 0.24, "g-solid")}<path className="g-line" d={`M${at(0.28, 0.18)} L${at(0.66, 0.44)} M${at(0.48, 0.7)} L${at(0.66, 0.56)}`} /></g>;
+    case "UniFormerBlock":
+      return params.look === "near" ? (
+        <g>{box(0.22, 0.22, 0.56, 0.56)}{box(0.42, 0.42, 0.16, 0.16, "g-solid")}</g>
+      ) : (
+        <g><path className="g-line" d={[[0.12, 0.12], [0.88, 0.12], [0.12, 0.88], [0.88, 0.88]].map(([u, v]) => `M${at(0.5, 0.5)} L${at(u, v)}`).join(" ")} />{box(0.42, 0.42, 0.16, 0.16, "g-solid")}</g>
+      );
+    case "InvolutionLayer":
+    case "RedNetBlock":
+      // A different filter at every spot.
+      return <g>{range(4).map((i) => <g key={i}>{box(0.1 + (i % 2) * 0.44, 0.1 + Math.floor(i / 2) * 0.44, 0.36, 0.36, "g-line")}{box(0.14 + (i % 2) * 0.44 + [0, 0.14, 0.07, 0][i], 0.14 + Math.floor(i / 2) * 0.44 + [0.14, 0, 0.07, 0][i], 0.14, 0.14, "g-solid")}</g>)}</g>;
+    case "SplitAttentionBlock":
+      return <g>{box(0.14, 0.16, 0.28, 0.28, "g-solid")}{box(0.58, 0.16, 0.28, 0.28)}<path className="g-line" d={`M${at(0.28, 0.5)} L${at(0.5, 0.78)} L${at(0.72, 0.5)}`} /><circle className="g-solid" cx={x + w * 0.5} cy={y + h * 0.82} r={w * 0.06} /></g>;
+    case "OmniBlock":
+      return <g>{box(0.3, 0.3, 0.4, 0.4)}{[[0.5, 0.14], [0.86, 0.5], [0.5, 0.86], [0.14, 0.5]].map(([u, v]) => <circle key={`${u}${v}`} className="g-solid" cx={x + w * u} cy={y + h * v} r={w * 0.06} />)}</g>;
+    case "DeformableBlock":
+      return <g>{[[0.12, 0.3], [0.36, 0.12], [0.72, 0.2], [0.2, 0.52], [0.86, 0.46], [0.14, 0.84], [0.46, 0.76], [0.82, 0.78]].map(([u, v]) => <g key={`${u}`}><path className="g-line" d={`M${at(0.5, 0.48)} L${at(u, v)}`} /><circle className="g-solid" cx={x + w * u} cy={y + h * v} r={w * 0.045} /></g>)}{box(0.44, 0.42, 0.12, 0.12, "g-solid")}</g>;
+    case "GlobalFilterBlock":
+      // Waves with a strength each.
+      return <g>{range(3).map((i) => <path key={i} className={i === 1 ? "g-line g-thick" : "g-line"} fill="none" d={`M${range(25).map((k) => at(0.08 + (k / 24) * 0.84, 0.22 + i * 0.28 - Math.sin((k / 24) * 2 * Math.PI * (i + 1)) * [0.09, 0.13, 0.05][i])).join(" L")}`} />)}</g>;
+    case "SpatialShiftBlock":
+      return <g>{box(0.41, 0.41, 0.18, 0.18, "g-solid")}<path className="g-line" fill="none" d={[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([u, v]) => `M${at(0.5 + u * 0.14, 0.5 + v * 0.14)} L${at(0.5 + u * 0.4, 0.5 + v * 0.4)} M${at(0.5 + u * 0.3 + v * 0.08, 0.5 + v * 0.3 + u * 0.08)} L${at(0.5 + u * 0.4, 0.5 + v * 0.4)} L${at(0.5 + u * 0.3 - v * 0.08, 0.5 + v * 0.3 - u * 0.08)}`).join(" ")} /></g>;
+    case "RecursiveGateBlock":
+      // Each round is larger than the one before.
+      return <g>{range(Math.min(4, Number(params.order))).map((i) => <g key={i}>{box(0.08 + i * 0.05, 0.92 - (i + 1) * 0.2, 0.2 + i * 0.18, 0.13, i % 2 ? "g-window" : "g-solid")}</g>)}</g>;
     case "AreaAttention": {
       const strips = Math.min(6, Math.max(1, Number(params.areas)));
       return (
@@ -531,6 +572,21 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
     case "SeparateDown":
     case "FiniteScalar":
     case "DiffusionBlock":
+    case "PVTStage":
+    case "CvTStage":
+    case "CSWinStage":
+    case "DaViTStage":
+    case "BoTBlock":
+    case "MultiScaleLinearBlock":
+    case "UniFormerBlock":
+    case "InvolutionLayer":
+    case "RedNetBlock":
+    case "SplitAttentionBlock":
+    case "OmniBlock":
+    case "DeformableBlock":
+    case "GlobalFilterBlock":
+    case "SpatialShiftBlock":
+    case "RecursiveGateBlock":
     case "AreaAttention":
     case "SwinBlock":
     case "PatchMerge":
@@ -873,6 +929,40 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
           {range(5).map((i) => <rect key={i} className="g-solid" x={CX - 50 + i * 22} y={CY - 4} width={12} height={36} rx={3} />)}
           <path className="g-line g-thick" fill="none" d={`M${CX - 44} ${CY - 8} C${CX - 44} ${CY - 52} ${CX + 44} ${CY - 52} ${CX + 44} ${CY - 8} M${CX - 22} ${CY - 8} C${CX - 22} ${CY - 30} ${CX + 22} ${CY - 30} ${CX + 22} ${CY - 8}`} />
         </g>
+      );
+    case "ConvTokenizer":
+      // Overlapping squares become a row of steps.
+      return (
+        <g>
+          {range(4).map((i) => <rect key={i} className="g-window" x={12 + (i % 2) * 13} y={CY - 19 + Math.floor(i / 2) * 13} width={24} height={24} rx={2} />)}
+          <path className="g-line" d={`M56 ${CY} H70 m-4 -4 l4 4 l-4 4`} />
+          {range(5).map((i) => <rect key={i} className="g-sheet" x={77 + i * 9} y={CY - 24} width={7} height={48} rx={1.5} />)}
+        </g>
+      );
+    case "SequencePool":
+      // Bars of different height flow into one.
+      return (
+        <g>
+          {[8, 22, 12, 30, 10].map((tall, i) => (
+            <g key={i}>
+              <rect className={tall > 20 ? "g-solid" : "g-hollow"} x={CX - 44 + i * 19} y={CY - 4 - tall} width={12} height={tall} rx={2} />
+              <path className="g-wire" fill="none" d={`M${CX - 38 + i * 19} ${CY} L${CX} ${CY + 22}`} />
+            </g>
+          ))}
+          <rect className="g-solid" x={CX - 22} y={CY + 24} width={44} height={10} rx={2} />
+        </g>
+      );
+    case "ResMLPBlock":
+      // One column across the steps, one row across the features.
+      return (
+        <Grid shape={out.shape}>
+          {(b) => (
+            <g>
+              <rect className="g-solid" x={b.x + b.cell + 0.75} y={b.y} width={b.cell - 1.5} height={b.rows * b.cell} rx={1.5} />
+              <rect className="g-line g-thick" x={b.x - 2} y={b.y + (b.rows - 1) * b.cell} width={b.cols * b.cell + 4} height={b.cell} rx={1.5} />
+            </g>
+          )}
+        </Grid>
       );
     case "Canon":
       // Every step leans on the few before it.

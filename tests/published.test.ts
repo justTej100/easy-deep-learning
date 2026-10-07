@@ -382,6 +382,77 @@ describe("published weight counts", () => {
     const total = conv(3, c) + (c * 512 + 512) + (512 * 512 + 512) + down + made(256, 256, true) + made(256, 256) + up + 2 * c + conv(c, 3);
     expect(total / 1e6).toBeCloseTo(35.7, 1);
   });
+  it("PVT-Tiny", () => expect(weights("pvt 64 1 8 2 4 8 > pvt 128 2 4 2 2 8 > pvt 320 5 2 2 2 4 > pvt 512 8 1 2 2 4 > globalavg > layernorm") / 1e6).toBeCloseTo(13.2, 1));
+  it("CvT-13", () => expect(weights("cvt 64 1 1 4 7 > cvt 192 3 2 2 3 > cvt 384 6 10 2 3 > globalavg > layernorm") / 1e6).toBeCloseTo(20.0, 1));
+  it("CSWin-S", () => {
+    // The table gives 35 million, without a digit after the point.
+    // A stage here has at most 24 layers and the original has one with 32, so the last eight are added by hand.
+    const deep = (layers: number) => weights(`cswin 64 1 1 2 4 7 > cswin 128 2 2 4 2 3 > cswin 256 4 7 ${layers} 2 3 > cswin 512 8 7 2 2 3 > globalavg > layernorm`);
+    expect(Math.round((deep(24) + 8 * (deep(24) - deep(23))) / 1e6)).toBe(35);
+  });
+  it("DaViT-Tiny", () => {
+    // The original puts the norm before each later shrinking step, where there are fewer channels.
+    const norms = 2 * (192 + 384 + 768) - 2 * (96 + 192 + 384);
+    expect(weights("davit 96 3 7 1 4 7 > davit 192 6 7 1 2 2 > davit 384 12 7 3 2 2 > davit 768 24 7 1 2 2 > globalavg > layernorm") - norms).toBe(28_360_168);
+  });
+  it("BoTNet-50, given as 20.8 million", () => {
+    const body = `${stages("bottleneck", [[256, 3], [512, 4], [1024, 6]])} > botnet 2048 2 > botnet 2048 > botnet 2048`;
+    expect(Math.abs(weights(`${stem} > ${body} > globalavg`, 64) / 1e6 - 20.8)).toBeLessThan(0.06);
+  });
+  it("CCT-2/3×2, given as 0.28 million", () => {
+    const total = analyze(buildChain(parseRecipe("convtokens 128 2 > learnedpos > transformer 2 2 128 > layernorm > sequencepool").layers, { name: "t", data: { id: "cifar10" } })).totalParams;
+    // The original leaves out the bias where attention makes questions, keys and values.
+    expect(total - 2 * 3 * 128).toBe(283_723);
+  });
+  it("UniFormer-S, given as 22 million", () => {
+    const rows: Array<[number, number, string, number]> = [[64, 3, "near", 1], [128, 4, "near", 1], [320, 8, "far", 5], [512, 3, "far", 8]];
+    const body = rows.reduce((sum, [d, blocks, look, heads]) => sum + blocks * onMaps(d, "UniFormerBlock", { look, heads }), 0);
+    const shrink = [[3 * 16, 64], [64 * 4, 128], [128 * 4, 320], [320 * 4, 512]].reduce((sum, [i, o]) => sum + i * o + 3 * o, 0);
+    expect(Math.round((body + shrink + 2 * 512 + 513 * 1000) / 1e6)).toBe(22);
+  });
+  it("EfficientViT-B1", () => {
+    const body = 3 * onMaps(128, "MultiScaleLinearBlock", { heads: 8 }) + 4 * onMaps(256, "MultiScaleLinearBlock", { heads: 16 });
+    // First filters, blocks without attention, and the wide last layers, which need no attention.
+    const rest = 464 + 464 + 3968 + 9920 + 14_080 + 2 * 36_224 + 52_224 + 202_752;
+    const end = 256 * 1536 + 2 * 1536 + 1536 * 1600 + 2 * 1600 + 1601 * 1000;
+    expect((body + rest + end) / 1e6).toBeCloseTo(9.1, 1);
+  });
+  it("ResNeSt-50", () => {
+    const start = "conv 32 s2 > batchnorm > relu > conv 32 > batchnorm > relu > conv 64 > batchnorm > relu > pool 3 s2";
+    expect(weights(`${start} > ${stages("resnest", [[256, 3], [512, 4], [1024, 6], [2048, 3]])} > globalavg`, 128) / 1e6).toBeCloseTo(27.48, 2);
+  });
+  it("RedNet-50", () => {
+    const start = "conv 32 s2 > batchnorm > relu > involution 3 16 > batchnorm > relu > conv 64 > batchnorm > relu > pool 3 s2";
+    expect(weights(`${start} > ${stages("rednet", [[256, 3], [512, 4], [1024, 6], [2048, 3]])} > globalavg`, 96) / 1e6).toBeCloseTo(15.54, 2);
+  });
+  it("ResNet-18 with ODConv, one and four sets", () => {
+    const body = (banks: number) => [64, 64, 128, 128, 256, 256, 512, 512].map((f, i) => `odconv ${f} ${i && i % 2 === 0 ? 2 : 1} ${banks}`).join(" > ");
+    expect(weights(`${stem} > ${body(1)} > globalavg`, 64) / 1e6).toBeCloseTo(11.94, 2);
+    expect(weights(`${stem} > ${body(4)} > globalavg`, 64) / 1e6).toBeCloseTo(44.9, 2);
+  });
+  it("InternImage-T", () => {
+    const plan = [[64, 4], [128, 4], [256, 18], [512, 4]];
+    const body = plan.reduce((sum, [d, count]) => sum + count * LAYERS.DeformableBlock.params([{ shape: [d, 14, 14] }], { groups: d / 16, ratio: 4 }, netContext(resolveData({ id: "cifar10" }))), 0);
+    const between = [64, 128, 256].reduce((sum, d) => sum + 18 * d * d + 4 * d, 0) + 2 * (64 + 128 + 256 + 512);
+    const start = 9 * 3 * 32 + 32 + 64 + 9 * 32 * 64 + 64 + 128;
+    const end = 512 * 768 + 2 * 768 + 769_000;
+    expect((start + body + between + end) / 1e6).toBeCloseTo(29.9, 1);
+  });
+  it("ResMLP-S12", () => expect(weights(`patches 16 384 > ${times(12, "resmlp 4")} > layernorm > globalavg`) / 1e6).toBeCloseTo(15.4, 1));
+  it("GFNet-XS", () => {
+    const block = LAYERS.GlobalFilterBlock.params([{ shape: [384, 14, 14] }], { ratio: 4 }, netContext(resolveData({ id: "cifar10" })));
+    const tiles = 16 * 16 * 3 * 384 + 384;
+    expect((tiles + 14 * 14 * 384 + 12 * block + 2 * 384 + 385_000) / 1e6).toBeCloseTo(16, 0);
+  });
+  it("S2-MLP wide, without the last layer", () => {
+    expect((16 * 16 * 3 * 768 + 3 * 768 + 12 * onMaps(768, "SpatialShiftBlock", { ratio: 4 })) / 1e6).toBeCloseTo(71, 0);
+  });
+  it("HorNet-T 7x7", () => {
+    const stages = [[64, 2, 2], [128, 3, 3], [256, 18, 4], [512, 2, 5]];
+    const body = stages.reduce((sum, [d, blocks, order]) => sum + blocks * onMaps(d, "RecursiveGateBlock", { order, kernel: "7" }), 0);
+    const down = [64, 128, 256].reduce((sum, d) => sum + 2 * d + 4 * d * 2 * d + 2 * d, 0);
+    expect((4 * 4 * 3 * 64 + 3 * 64 + body + down + 1024 + 513_000) / 1e6).toBeCloseTo(22, 0);
+  });
   it("Ouro 1.4B", () => {
     // Word tables for reading and writing, and the little layer that decides when to stop.
     const body = big(2048, "LoopedTransformer", { layers: 24, heads: 16, inner: 5632 });
