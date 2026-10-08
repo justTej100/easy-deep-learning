@@ -38,6 +38,10 @@ import { PYRAMIDS_DEFS } from "./pyramids";
 import { HYBRIDS_DEFS } from "./hybrids";
 import { DYNAMIC_DEFS } from "./dynamic";
 import { FREQUENCY_DEFS } from "./frequency";
+import { SPEECH_DEFS } from "./speech";
+import { RECURRENT_DEFS } from "./recurrent";
+import { LONGTERM_DEFS } from "./longterm";
+import { STATESPACE_DEFS } from "./statespace";
 import { BACKBONES_DEFS } from "./backbones";
 import { PICTURES_DEFS } from "./pictures";
 import { ATTENTION_DEFS } from "./attention";
@@ -1042,6 +1046,10 @@ const DEFS: LayerDef[] = [
   ...HYBRIDS_DEFS,
   ...DYNAMIC_DEFS,
   ...FREQUENCY_DEFS,
+  ...SPEECH_DEFS,
+  ...RECURRENT_DEFS,
+  ...LONGTERM_DEFS,
+  ...STATESPACE_DEFS,
 ];
 
 export const LAYERS = Object.fromEntries(DEFS.map((d) => [d.type, d])) as Record<LayerType, LayerDef>;

@@ -453,6 +453,50 @@ describe("published weight counts", () => {
     const down = [64, 128, 256].reduce((sum, d) => sum + 2 * d + 4 * d * 2 * d + 2 * d, 0);
     expect((4 * 4 * 3 * 64 + 3 * 64 + body + down + 1024 + 513_000) / 1e6).toBeCloseTo(22, 0);
   });
+  it("Whisper tiny, the half that listens and the whole", () => {
+    const d = 384;
+    const front = 3 * 80 * d + d + 3 * d * d + d;
+    const listens = front + big(d, "WhisperEncoder", { layers: 4, heads: 6 }) + 2 * d;
+    expect(listens).toBe(7_632_384);
+    // The writing half has the same layers, plus attention to what was heard, a word table and places.
+    const look = 4 * d * d + 3 * d + 2 * d;
+    expect(listens + big(d, "WhisperEncoder", { layers: 4, heads: 6 }) + 4 * look + 51_865 * d + 448 * d + 2 * d).toBe(37_184_640);
+  });
+  it("ECAPA-TDNN in both sizes", () => {
+    const total = (c: number) => {
+      const front = 80 * 5 * c + c + 2 * c;
+      const blocks = 3 * big(c, "SpeakerBlock", { groups: 8, kernel: 3, squeeze: 128 });
+      const end = 3 * c * 1536 + 1536 + big(1536, "StatisticsPooling", { size: 128 }) + 2 * 3072 + 3072 * 192 + 192 + 2 * 192;
+      return (front + blocks + end) / 1e6;
+    };
+    expect(total(512)).toBeCloseTo(6.2, 1);
+    expect(total(1024)).toBeCloseTo(14.7, 1);
+  });
+  it("xLSTM 7B", () => {
+    const layer = LAYERS.HeadwiseLSTM.params([{ shape: [64, 4096] }], { heads: 8, skip: true }, netContext(resolveData({ id: "text" }))) + 3 * 4096 * 10_944 + 4096;
+    expect(32 * layer + 2 * 50_304 * 4096 + 4096).toBe(6_865_424_896);
+  });
+  it("SRU++ on enwik8", () => {
+    // Ten layers and 205 signs, read and written with separate tables. The paper gives whole millions.
+    const layer = (d: number, inner: number, attend = true) => LAYERS.AttentiveSRU.params([{ shape: [64, d] }], { inner, attend }, netContext(resolveData({ id: "text" })));
+    const total = (d: number, inner: number, looks = 10) => Math.round((looks * layer(d, inner) + (10 - looks) * layer(d, inner, false) + 2 * 205 * d) / 1e6);
+    expect([total(3072, 768), total(3072, 768, 2), total(4096, 1024), total(6016, 752)]).toEqual([108, 98, 191, 195]);
+  });
+  it("Transformer-XL on enwik8", () => {
+    // 41 and 277 million in the paper. The letter table is shared with the output, the two leanings between the layers.
+    const model = (d: number, heads: number, inner: number, layers: number) => layers * (big(d, "TransformerXLBlock", { heads, inner }) - 2 * d) + 2 * d + 205 * d;
+    expect(Math.round(model(512, 8, 2048, 12) / 1e6)).toBe(41);
+    expect(Math.round(model(1024, 8, 3072, 24) / 1e6)).toBe(277);
+  });
+  it("RWKV-6 1.6B", () => {
+    const layer = big(2048, "FinchBlock", { heads: 32, inner: 7168, rank: 32 });
+    // Word tables for reading and writing, and a norm before and after the blocks.
+    expect((24 * layer + 2 * 65_536 * 2048 + 4 * 2048) / 1e9).toBeCloseTo(1.6, 2);
+  });
+  it("Mega on enwik8, 39M", () => {
+    const layer = big(512, "MegaBlock", { inner: 1024, size: 128, waves: 16 }) + big(512, "FeedForward", { inner: 1024 });
+    expect((12 * layer) / 1e6).toBeCloseTo(39, 0);
+  });
   it("Ouro 1.4B", () => {
     // Word tables for reading and writing, and the little layer that decides when to stop.
     const body = big(2048, "LoopedTransformer", { layers: 24, heads: 16, inner: 5632 });

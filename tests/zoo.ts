@@ -88,4 +88,12 @@ export const ZOO: Record<string, Project> = {
   image_deformable: chain("cifar10", "conv 15 5x5 s3 > deformable 3 2 > deformable 1 5 > resnest 16 3 4 > deformable 16 1"),
   image_frequency: chain("cifar10", "conv 12 5x5 s3 pad0 > globalfilter 3 > spatialshift 2 > hornet 3 5 > hornet 1 3 > conv 7 s3 > globalfilter 1 > spatialshift 1 > hornet 1 11 > conv 16 > hornet 5 9 > hornet 4 7 > patches 2 10 > resmlp 3 > resmlp 1 > globalavg"),
   series_resmlp: chain("waves", "dense 9 > resmlp 2 > globalavg"),
+  series_speech: chain("waves", "dense 12 > conformer 3 17 5 > conformer 2 9 4 > ebranchformer 3 10 14 7 > ebranchformer 1 9 6 4 > whisper 2 3 > whisper 1 1 > speakerblock 3 4 2 5 > speakerblock 5 2 3 7 > statspool 5"),
+  reviews_speech: chain("reviews", "embed 9 > conformer 1 7 1 > ebranchformer 3 8 2 1 > whisper 1 3 > speakerblock 1 3 1 1 > statspool 1"),
+  text_recurrent: chain("text", "embed 12 > headwiselstm 3 > headwiselstm 1 > srupp 5 > sru 7 > linoss 5 > linoss 1 > cfc 9 7 > cfc 10 3 4", { size: 21 }),
+  series_recurrent: chain("waves", "cfc 6 5 2 > srupp 3 > linoss 7 > headwiselstm 3 > sru 1 > laststep"),
+  text_long_term: chain("text", "embed 12 > transformerxl 3 7 5 > transformerxl 1 9 30 > infini 3 5 > infinilinear 2 4 > infini 1 40 > tttlinear 3 5 > tttlinear 2 1 > tttlinear 1 30 > memoryhops 9 3 4 > memoryhops 6 1 40", { size: 21 }),
+  series_long_term: chain("waves", "dense 8 > transformerxl 2 5 16 > infini 2 16 > tttlinear 2 16 > memoryhops 5 2 7 > globalavg"),
+  text_statespace: chain("text", "embed 12 > s5block 5 > s5block 1 > mega 7 5 3 > mega 1 1 1 > hgrn2 3 0 > hgrn2 2 35 > hgrn2 12 7 > rwkv6 3 17 2 > rwkv6 1 5 1", { size: 21 }),
+  series_statespace: chain("waves", "dense 6 > s5block 4 > mega 5 3 2 > hgrn2 2 80 > rwkv6 2 7 3 > globalavg"),
 };
