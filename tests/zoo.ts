@@ -101,4 +101,12 @@ export const ZOO: Record<string, Project> = {
   series_long_term: chain("waves", "dense 8 > transformerxl 2 5 16 > infini 2 16 > tttlinear 2 16 > memoryhops 5 2 7 > globalavg"),
   text_statespace: chain("text", "embed 12 > s5block 5 > s5block 1 > mega 7 5 3 > mega 1 1 1 > hgrn2 3 0 > hgrn2 2 35 > hgrn2 12 7 > rwkv6 3 17 2 > rwkv6 1 5 1", { size: 21 }),
   series_statespace: chain("waves", "dense 6 > s5block 4 > mega 5 3 2 > hgrn2 2 80 > rwkv6 2 7 3 > globalavg"),
+  points_tables: chain("spiral", "dense 7 > dcn 3 > dcn 1 4 > pbld 5 3 > pbld 1 2 > dialdense 9 > mishdense 5 > featuretokens 6 > columntransformer 2 3 5 > columntransformer 1 1 7 > dcn 2 3 > scaleddense 4 > flatten > tabm 3 9 2 > flatten > tabm 1 4 1 > globalavg"),
+  series_tables: chain("waves", "dialdense 3 > flatten > featuretokens 10 > columntransformer 3 5 13 > laststep > layernorm > relu"),
+  series_forecast: chain("waves", "dense 3 > dlinear 19 4 > tsmixer 5 > patchtst 5 3 6 3 2 7 > dlinear 7 3 > itransformer 9 3 2 5 > patchtst 7 9 4 1 1 5 > flatten > nbeats 9 3 5 > nbeats 4 1 6"),
+  series_forecast_plain: chain("waves", "tsmixer 3 > dlinear 13 25 > patchtst 13 13 8 2 1 3 > itransformer 4 1 1 3 > globalavg"),
+  series_foundation: chain("waves", "dense 3 > seriespatches 6 12 5 > groupseries 2 3 7 > groupseries 3 1 5 > adaptivemixer 3 2 > adaptivemixer 1 1 > timesfm 3 7 > globalavg"),
+  series_foundation_whole: chain("waves", "conv1d 2 > wholepatches 8 10 > chronos 1 2 3 > ttm 5 1 > laststep"),
+  series_foundation_spikes: chain("waves", "spikepatches 3 8 6 > spikepatches 4 9 0 > flatten"),
+  text_foundation: chain("text", "embed 12 > timesfm 3 7 > timesfm 1 20 > rmsnorm", { size: 21 }),
 };

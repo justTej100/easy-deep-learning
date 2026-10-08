@@ -45,6 +45,9 @@ import { CHATLMS_DEFS } from "./chatlms";
 import { NEWLMS_DEFS } from "./newlms";
 import { LONGTERM_DEFS } from "./longterm";
 import { STATESPACE_DEFS } from "./statespace";
+import { TABULAR_DEFS } from "./tabular";
+import { FORECAST_DEFS } from "./forecast";
+import { FOUNDATION_DEFS } from "./foundation";
 import { BACKBONES_DEFS } from "./backbones";
 import { PICTURES_DEFS } from "./pictures";
 import { ATTENTION_DEFS } from "./attention";
@@ -1056,6 +1059,9 @@ const DEFS: LayerDef[] = [
   ...NEWLMS_DEFS,
   ...LONGTERM_DEFS,
   ...STATESPACE_DEFS,
+  ...TABULAR_DEFS,
+  ...FORECAST_DEFS,
+  ...FOUNDATION_DEFS,
 ];
 
 export const LAYERS = Object.fromEntries(DEFS.map((d) => [d.type, d])) as Record<LayerType, LayerDef>;

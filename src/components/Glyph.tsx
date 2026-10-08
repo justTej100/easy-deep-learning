@@ -1241,6 +1241,147 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
           <path className="g-line g-thick" fill="none" d={`M${CX - 44} ${CY + 42} H${CX + 42} m-6 -5 l6 5 l-6 5`} />
         </g>
       );
+    case "FeatureCross":
+      // Every input meets every input.
+      return (
+        <g>
+          {range(4).map((i) => <circle key={i} className="g-neuron" cx={CX - 40} cy={CY - 18 + i * 18} r={6} />)}
+          {range(4).map((i) => <circle key={i} className="g-neuron" cx={CX - 16 + i * 18} cy={CY - 40} r={6} />)}
+          {range(16).map((i) => <path key={i} className="g-line" fill="none" opacity={i % 5 === 0 ? 1 : 0.45} d={`M${CX - 20 + (i % 4) * 18} ${CY - 22 + Math.floor(i / 4) * 18} l8 8 m0 -8 l-8 8`} />)}
+        </g>
+      );
+    case "FeatureTokens":
+      // One number becomes one row. The last row belongs to the answer.
+      return (
+        <g>
+          {range(4).map((i) => <circle key={i} className="g-dot" cx={CX - 42} cy={CY - 34 + i * 17} r={4} />)}
+          {range(4).map((i) => <path key={i} className="g-wire" fill="none" d={`M${CX - 34} ${CY - 34 + i * 17} H${CX - 18}`} />)}
+          {range(20).map((i) => <rect key={i} className={i < 16 ? "g-solid" : "g-hollow"} opacity={i < 16 ? 0.4 + ((i * 7) % 5) * 0.15 : 1} x={CX - 14 + (i % 4) * 15} y={CY - 40 + Math.floor(i / 4) * 17} width={12} height={12} rx={2} />)}
+        </g>
+      );
+    case "FeatureTransformer":
+      // Columns of a table, looking at each other.
+      return (
+        <g>
+          {range(4).map((i) => <rect key={i} className={i === 3 ? "g-solid" : "g-hollow"} x={CX - 45 + i * 25} y={CY - 8} width={15} height={48} rx={3} />)}
+          {range(3).map((i) => <path key={i} className="g-line" fill="none" d={`M${CX - 37.5 + i * 25} ${CY - 10} Q${CX + i * 12.5} ${CY - 56 + i * 14} ${CX + 37.5} ${CY - 10}`} />)}
+        </g>
+      );
+    case "SharedEnsemble":
+      // Many outlines around one shared table.
+      return (
+        <g>
+          {range(4).map((i) => <rect key={i} className="g-hollow" opacity={0.4 + i * 0.2} x={CX - 18 - i * 8} y={CY - 42 + i * 8} width={60} height={60} rx={5} />)}
+          {range(9).map((i) => <circle key={i} className="g-dot" cx={CX - 28 + (i % 3) * 16} cy={CY - 4 + Math.floor(i / 3) * 16} r={4} />)}
+        </g>
+      );
+    case "WaveFeatures":
+      // One number, read off from waves of different speeds.
+      return (
+        <g>
+          {range(3).map((k) => <path key={k} className="g-line" fill="none" d={`M${range(45).map((i) => `${CX - 44 + i * 2} ${(CY - 26 + k * 26 - Math.cos((i / 44) * (k + 1) * 2 * Math.PI) * 9).toFixed(1)}`).join(" L")}`} />)}
+          <path className="g-wire" d={`M${CX + 12} ${CY - 44} V${CY + 44}`} />
+          {range(3).map((k) => <circle key={k} className="g-dot" cx={CX + 12} cy={Number((CY - 26 + k * 26 - Math.cos((28 / 44) * (k + 1) * 2 * Math.PI) * 9).toFixed(1))} r={4} />)}
+        </g>
+      );
+    case "ScaledDense":
+      // From a straight line to a full bend, with a dial in between.
+      return (
+        <g>
+          <path className="g-axis" d={`M${CX - 44} ${CY + 14} H${CX + 44}`} />
+          {[0, 0.5, 1].map((a) => <path key={a} className={a === 1 ? "g-line g-thick" : "g-wire"} fill="none" d={`M${CX - 44} ${CY + 44 - a * 16} Q${CX - 14} ${CY + 24 + a * 2} ${CX} ${CY + 14} L${CX + 44} ${CY - 34}`} />)}
+          <circle className="g-neuron" cx={CX} cy={CY + 14} r={6} />
+        </g>
+      );
+    case "PatchSeries":
+      // Overlapping pieces of one signal.
+      return (
+        <g>
+          {range(4).map((i) => <rect key={i} className={i % 2 ? "g-hollow" : "g-sheet"} x={CX - 46 + i * 20} y={CY - 26 + (i % 2) * 6} width={32} height={46} rx={4} />)}
+          <path className="g-line g-thick" d={`M${CX - 44} ${CY} q11 -26 22 0 t22 0 t22 0 t22 0`} />
+        </g>
+      );
+    case "SignalAttention":
+      // Whole signals as rows, compared with each other.
+      return (
+        <g>
+          {[-28, 0, 28].map((d, i) => (
+            <g key={d}>
+              <rect className={i === 1 ? "g-sheet" : "g-hollow"} x={CX - 46} y={CY + d - 10} width={66} height={20} rx={4} />
+              <path className="g-line g-thick" d={`M${CX - 41} ${CY + d} q7 ${[-14, 10, -8][i]} 14 0 t14 0 t14 0 t14 0`} />
+            </g>
+          ))}
+          <path className="g-line" d={`M${CX + 24} ${CY - 28} Q${CX + 42} ${CY - 14} ${CX + 24} ${CY - 2} M${CX + 24} ${CY + 2} Q${CX + 42} ${CY + 14} ${CX + 24} ${CY + 28} M${CX + 24} ${CY - 30} Q${CX + 64} ${CY} ${CX + 24} ${CY + 30}`} />
+        </g>
+      );
+    case "SeriesMixer":
+      // One pass along time, one pass across the features.
+      return (
+        <g>
+          {range(4).flatMap((i) => range(4).map((j) => <rect key={`${i}-${j}`} className={j === 1 || i === 2 ? "g-solid" : "g-hollow"} x={CX - 34 + i * 16} y={CY - 26 + j * 16} width={13} height={13} rx={2} />))}
+          <path className="g-line g-thick" d={`M${CX - 34} ${CY - 34} H${CX + 28} m-5 -4 l5 4 l-5 4 M${CX + 38} ${CY - 26} V${CY + 34} m-4 -5 l4 5 l4 -5`} />
+        </g>
+      );
+    case "ResidualForecast":
+      // What is left shrinks from block to block; every block adds to the forecast below.
+      return (
+        <g>
+          {range(4).map((i) => (
+            <g key={i}>
+              <rect className="g-solid" x={CX - 44 + i * 24} y={CY - 32 + i * 10} width={16} height={40 - i * 10} rx={2} />
+              <path className="g-line" d={`M${CX - 36 + i * 24} ${CY + 12} V${CY + 26}`} />
+            </g>
+          ))}
+          <path className="g-line g-thick" d={`M${CX - 44} ${CY + 30} H${CX + 46} m-5 -4 l5 4 l-5 4`} />
+        </g>
+      );
+    case "SplitLinear":
+      // A slow trend above, the quick rest below.
+      return (
+        <g>
+          <path className="g-line g-thick" d={`M${CX - 46} ${CY - 8} C${CX - 16} ${CY - 14} ${CX + 6} ${CY - 34} ${CX + 46} ${CY - 34}`} />
+          <path className="g-axis" d={`M${CX - 46} ${CY + 4} H${CX + 46}`} />
+          <path className="g-line" d={`M${CX - 46} ${CY + 24} ${range(8).map((i) => `l5.75 ${i % 2 ? 10 : -10} l5.75 ${i % 2 ? -10 : 10}`).join(" ")}`} />
+        </g>
+      );
+    case "SeriesPatches":
+      // A curve, cut into pieces that each become a column.
+      return (
+        <g>
+          <path className="g-line g-thick" fill="none" d={`M${range(49).map((i) => `${CX - 48 + i * 2} ${(CY - 26 - 13 * Math.sin(i / 5)).toFixed(1)}`).join(" L")}`} />
+          {range(3).map((i) => <path key={i} className="g-wire" d={`M${CX - 24 + i * 24} ${CY - 46} V${CY - 4}`} />)}
+          {range(4).map((i) => <rect key={i} className={i % 2 ? "g-hollow" : "g-solid"} x={CX - 42 + i * 24} y={CY + 6} width={12} height={34} rx={2} />)}
+        </g>
+      );
+    case "TimesBlock":
+      // The newest piece looks back at the ones before it.
+      return (
+        <g>
+          {range(4).map((i) => <rect key={i} className={i === 3 ? "g-solid" : "g-hollow"} x={CX - 46 + i * 24} y={CY} width={20} height={34} rx={2} />)}
+          {range(4).map((i) => <path key={i} className="g-wire" fill="none" d={`M${CX - 43 + i * 24} ${CY + 22} l5 -10 l5 6 l4 -9`} />)}
+          {range(3).map((i) => <path key={i} className="g-line" fill="none" d={`M${CX + 36} ${CY - 4} Q${CX + i * 12} ${CY - 46 + i * 11} ${CX - 36 + i * 24} ${CY - 4}`} />)}
+        </g>
+      );
+    case "GroupSeriesBlock":
+      // Along one series, then down through all of them.
+      return (
+        <g>
+          {range(3).map((row) => range(5).map((i) => <rect key={`${row}-${i}`} className={row === 1 || i === 2 ? "g-solid" : "g-hollow"} x={CX - 44 + i * 18} y={CY - 32 + row * 23} width={14} height={17} rx={2} />))}
+          <path className="g-line g-thick" fill="none" d={`M${CX - 48} ${CY - 12} h92 v23 h-92 Z`} />
+          <path className="g-line g-thick" fill="none" d={`M${CX - 11} ${CY - 36} h20 v71 h-20 Z`} />
+        </g>
+      );
+    case "AdaptivePatchMixer": {
+      // Long pieces above, the same ones cut finer below.
+      const pieces = Math.min(4, Number(params.pieces));
+      return (
+        <g>
+          {range(3).map((i) => <rect key={i} className="g-hollow" x={CX - 46 + i * 32} y={CY - 34} width={28} height={20} rx={2} />)}
+          {range(3).map((i) => <path key={i} className="g-wire" d={`M${CX - 32 + i * 32} ${CY - 12} V${CY + 8}`} />)}
+          {range(3).map((i) => range(pieces).map((j) => <rect key={`${i}-${j}`} className={j % 2 ? "g-hollow" : "g-solid"} x={CX - 46 + i * 32 + (j * 28) / pieces} y={CY + 11} width={28 / pieces - 1.5} height={20} rx={1.5} />))}
+        </g>
+      );
+    }
     case "Canon":
       // Every step leans on the few before it.
       return (

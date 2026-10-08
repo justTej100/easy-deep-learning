@@ -21,6 +21,9 @@ import { CHATLMS_KERAS, CHATLMS_TORCH } from "./chatlmsCode";
 import { NEWLMS_KERAS, NEWLMS_TORCH } from "./newlmsCode";
 import { LONGTERM_KERAS, LONGTERM_TORCH } from "./longtermCode";
 import { STATESPACE_KERAS, STATESPACE_TORCH } from "./statespaceCode";
+import { TABULAR_KERAS, TABULAR_TORCH } from "./tabularCode";
+import { FORECAST_KERAS, FORECAST_TORCH } from "./forecastCode";
+import { FOUNDATION_KERAS, FOUNDATION_TORCH } from "./foundationCode";
 import { BACKBONES_KERAS, BACKBONES_TORCH } from "./backbonesCode";
 import { PICTURES_KERAS, PICTURES_TORCH } from "./picturesCode";
 import { ATTENTION_KERAS, ATTENTION_TORCH } from "./attentionCode";
@@ -334,6 +337,9 @@ const TORCH_HELPERS: Record<string, string> = {
   ...NEWLMS_TORCH,
   ...LONGTERM_TORCH,
   ...STATESPACE_TORCH,
+  ...TABULAR_TORCH,
+  ...FORECAST_TORCH,
+  ...FOUNDATION_TORCH,
   ...LLM_TORCH,
   conv_block: `
 def conv_block(inputs, outputs, kernel=1, stride=1):
@@ -512,6 +518,9 @@ const KERAS_HELPERS: Record<string, string> = {
   ...NEWLMS_KERAS,
   ...LONGTERM_KERAS,
   ...STATESPACE_KERAS,
+  ...TABULAR_KERAS,
+  ...FORECAST_KERAS,
+  ...FOUNDATION_KERAS,
   ...LLM_KERAS,
   positions: `
 def positions(length, width):

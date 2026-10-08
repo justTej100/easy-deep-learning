@@ -536,6 +536,34 @@ describe("published weight counts", () => {
     const layer = big(512, "MegaBlock", { inner: 1024, size: 128, waves: 16 }) + big(512, "FeedForward", { inner: 1024 });
     expect((12 * layer) / 1e6).toBeCloseTo(39, 0);
   });
+  it("FT-Transformer, default blocks", () => {
+    // Counted from the default settings of the official code: 3 blocks, width 192, inner size 256.
+    const total = analyze(buildChain(parseRecipe("flatten > featuretokens 192 > columntransformer 3 8 256 > laststep").layers, { name: "t", data: { id: "waves" } })).totalParams;
+    const one = 4 * (192 * 192 + 192) + (192 * 512 + 512) + (256 * 192 + 192) + 4 * 192;
+    expect(total - (2 * 48 + 1) * 192 - (192 * 4 + 4)).toBe(3 * one - 2 * 192);
+  });
+  it("DLinear, 96 steps in and 720 out", () => expect(LAYERS.SplitLinear.params([{ shape: [96, 7] }], { ...LAYERS.SplitLinear.defaults, horizon: 720 }, netContext(resolveData({ id: "waves" })))).toBe(139_680));
+  /** Weights of a layer at its original size, beyond what the sliders reach. */
+  const series = (type: LayerType, shape: number[], params: Params) => LAYERS[type].params([{ shape }], { ...LAYERS[type].defaults, ...params }, netContext(resolveData({ id: "waves" })));
+  it("TimesFM 2.5", () => {
+    // Every reading comes with a mark for missing ones, so pieces of 32 are 64 numbers. The two ends are dense parts with a shortcut, without biases.
+    const [d, wide] = [1280, 10_240];
+    const start = series("SeriesPatches", [64, 1], { size: 64, dim: d, inner: d });
+    const ends = 3 * d * d + d * d + 2 * d * wide;
+    expect(start + 20 * series("TimesBlock", [32, d], { heads: 16, inner: d }) + ends).toBe(231_289_280);
+  });
+  it("Tiny Time Mixers R2", () => {
+    const mix = (d: number, pieces: number) => series("AdaptivePatchMixer", [8, d], { pieces, layers: 2 });
+    const start = series("SeriesPatches", [512, 1], { size: 64, dim: 192, inner: 0 });
+    expect(start + mix(192, 4) + mix(192, 2) + mix(192, 1) + (192 * 128 + 128) + mix(128, 1) + (8 * 128 * 96 + 96)).toBe(805_280);
+  });
+  it("Chronos-2", () => {
+    // A piece of 16 readings comes with 16 time stamps and 16 marks. The end is built like the start, for 21 guesses of 16 readings.
+    const [d, inner] = [768, 3072];
+    const start = series("SeriesPatches", [48, 1], { size: 48, dim: d, inner });
+    const end = series("SeriesPatches", [d, 1], { size: d, dim: 21 * 16, inner });
+    expect(start + 12 * series("GroupSeriesBlock", [64, d], { heads: 12, inner }) + d + 2 * d + end).toBe(119_477_664);
+  });
   it("Ouro 1.4B", () => {
     // Word tables for reading and writing, and the little layer that decides when to stop.
     const body = big(2048, "LoopedTransformer", { layers: 24, heads: 16, inner: 5632 });
