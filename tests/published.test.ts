@@ -482,6 +482,45 @@ describe("published weight counts", () => {
     const total = (d: number, inner: number, looks = 10) => Math.round((looks * layer(d, inner) + (10 - looks) * layer(d, inner, false) + 2 * 205 * d) / 1e6);
     expect([total(3072, 768), total(3072, 768, 2), total(4096, 1024), total(6016, 752)]).toEqual([108, 98, 191, 195]);
   });
+  it("DeBERTa base", () => expect(big(768, "DisentangledEncoder", { layers: 12, heads: 12, inner: 3072, reach: 512 }) / 1e6).toBeCloseTo(100, 1));
+  it("ModernBERT base", () => {
+    // 22 layers, the word table, and a norm before and after. The first layer goes without its first norm.
+    const all = 22 * big(768, "ModernBertLayer", { heads: 12, inner: 1152 }) - 768 + 50_368 * 768 + 2 * 768;
+    expect(Math.round(all / 1e6)).toBe(149);
+  });
+  it("PaLM 8B and 62B", () => {
+    // One word table of 256 thousand rows, used for reading and writing, and a last norm.
+    const total = (d: number, heads: number, layers: number) => layers * big(d, "PalmBlock", { heads, inner: 4 * d }) + 256_000 * d + d;
+    expect(total(4096, 16, 32) / 1e9).toBeCloseTo(8.63, 2);
+    expect(total(8192, 32, 64) / 1e9).toBeCloseTo(62.5, 2);
+  });
+  it("Gemma 2 2B, 9B and 27B", () => {
+    // Without the word table, as the report counts them.
+    const total = (d: number, heads: number, groups: number, size: number, inner: number, layers: number) => layers * (big(d, "CappedAttention", { heads, groups, size }) + big(d, "FeedForward", { inner, style: "geglu", after: true })) + d;
+    expect(total(2304, 8, 4, 256, 9216, 26)).toBe(2_024_517_888);
+    expect(total(3584, 16, 8, 256, 14_336, 42)).toBe(8_324_201_984);
+    expect(total(4608, 32, 16, 128, 36_864, 46)).toBe(26_047_480_320);
+  });
+  it("OLMoE 1B-7B", () => {
+    const layer = big(2048, "GroupedAttention", { heads: 16, groups: 16, level: true }) + big(2048, "MixtureOfExperts", { experts: 64, active: 8, inner: 1024, latent: 0, style: "swiglu", shared: false });
+    expect((16 * layer + 2 * 50_304 * 2048 + 2048) / 1e9).toBeCloseTo(6.9, 1);
+  });
+  it("Step-3", () => {
+    // The language part. All layers but the first four and the last have experts: 48, plus one shared.
+    const d = 7168;
+    const look = big(d, "SharedKeyAttention", { heads: 64, size: 256, query: 2048 });
+    const experts = big(d, "MixtureOfExperts", { experts: 48, active: 3, inner: 5120, latent: 0 });
+    const total = 61 * look + 5 * big(d, "FeedForward", { inner: 18_432, style: "swiglu" }) + 56 * experts + 2 * 128_815 * d + d;
+    expect(total / 1e9).toBeCloseTo(316, 0);
+  });
+  it("Trinity Large", () => {
+    // 48 heads of 128 numbers are twice as wide as what comes in, so attention is counted by hand.
+    const d = 3072;
+    const look = 3 * d * 48 * 128 + 2 * d * 8 * 128 + 2 * 128 + 2 * d;
+    const experts = big(d, "SigmoidExperts", { experts: 256, active: 4, inner: 3072, even: true, after: true });
+    const total = 60 * look + 6 * big(d, "FeedForward", { inner: 12_288, style: "swiglu", after: true }) + 54 * experts + 2 * 200_192 * d + d;
+    expect(Math.round(total / 1e10)).toBe(40);
+  });
   it("Transformer-XL on enwik8", () => {
     // 41 and 277 million in the paper. The letter table is shared with the output, the two leanings between the layers.
     const model = (d: number, heads: number, inner: number, layers: number) => layers * (big(d, "TransformerXLBlock", { heads, inner }) - 2 * d) + 2 * d + 205 * d;

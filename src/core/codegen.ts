@@ -16,6 +16,9 @@ import { DYNAMIC_KERAS, DYNAMIC_TORCH } from "./dynamicCode";
 import { FREQUENCY_KERAS, FREQUENCY_TORCH } from "./frequencyCode";
 import { SPEECH_KERAS, SPEECH_TORCH } from "./speechCode";
 import { RECURRENT_KERAS, RECURRENT_TORCH } from "./recurrentCode";
+import { ENCODERS_KERAS, ENCODERS_TORCH } from "./encodersCode";
+import { CHATLMS_KERAS, CHATLMS_TORCH } from "./chatlmsCode";
+import { NEWLMS_KERAS, NEWLMS_TORCH } from "./newlmsCode";
 import { LONGTERM_KERAS, LONGTERM_TORCH } from "./longtermCode";
 import { STATESPACE_KERAS, STATESPACE_TORCH } from "./statespaceCode";
 import { BACKBONES_KERAS, BACKBONES_TORCH } from "./backbonesCode";
@@ -326,6 +329,9 @@ const TORCH_HELPERS: Record<string, string> = {
   ...FREQUENCY_TORCH,
   ...SPEECH_TORCH,
   ...RECURRENT_TORCH,
+  ...ENCODERS_TORCH,
+  ...CHATLMS_TORCH,
+  ...NEWLMS_TORCH,
   ...LONGTERM_TORCH,
   ...STATESPACE_TORCH,
   ...LLM_TORCH,
@@ -501,6 +507,9 @@ const KERAS_HELPERS: Record<string, string> = {
   ...FREQUENCY_KERAS,
   ...SPEECH_KERAS,
   ...RECURRENT_KERAS,
+  ...ENCODERS_KERAS,
+  ...CHATLMS_KERAS,
+  ...NEWLMS_KERAS,
   ...LONGTERM_KERAS,
   ...STATESPACE_KERAS,
   ...LLM_KERAS,

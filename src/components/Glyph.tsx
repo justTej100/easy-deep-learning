@@ -1036,6 +1036,133 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
           <circle className="g-solid" cx={CX} cy={CY} r={4.5} />
         </g>
       );
+    case "DisentangledEncoder":
+      // Every step in two parts, what it is and where it stands, and both are compared.
+      return (
+        <g>
+          <path className="g-wire" fill="none" d={`M${CX - 24} ${CY - 18} H${CX + 24} M${CX - 24} ${CY - 18} L${CX + 24} ${CY + 18} M${CX - 24} ${CY + 18} L${CX + 24} ${CY - 18}`} />
+          {[-1, 1].map((side) => (
+            <g key={side}>
+              <rect className="g-solid" x={CX + side * 36 - 12} y={CY - 29} width={24} height={22} rx={3} />
+              <circle className="g-hollow" cx={CX + side * 36} cy={CY + 18} r={11} />
+            </g>
+          ))}
+        </g>
+      );
+    case "FunnelBlock":
+      // Rows that get shorter on the way down.
+      return (
+        <g>
+          {[8, 4, 2].map((count, row) => range(count).map((i) => <rect key={`${row}-${i}`} className={row === 2 ? "g-solid" : "g-hollow"} x={CX - count * 6 + i * 12 + 1} y={CY - 36 + row * 27} width={10} height={18} rx={1.5} />))}
+        </g>
+      );
+    case "NystromAttention":
+      // Of the big table, only a few rows and columns are worked out.
+      return (
+        <g>
+          <rect className="g-hollow" x={CX - 36} y={CY - 36} width={72} height={72} rx={3} />
+          {[-24, 0, 24].map((at) => (
+            <g key={at}>
+              <rect className="g-tile" x={CX + at - 3} y={CY - 36} width={6} height={72} />
+              <rect className="g-tile" x={CX - 36} y={CY + at - 3} width={72} height={6} />
+            </g>
+          ))}
+          {[-24, 0, 24].flatMap((a) => [-24, 0, 24].map((b) => <rect key={`${a}-${b}`} className="g-solid" x={CX + a - 3} y={CY + b - 3} width={6} height={6} />))}
+        </g>
+      );
+    case "ModernBertLayer":
+      // The middle step reads to both sides, as far as it is allowed to.
+      return (
+        <g>
+          {range(9).map((i) => <rect key={i} className={i === 4 ? "g-solid" : !Number(params.reach) || Math.abs(i - 4) <= Math.min(3, Number(params.reach)) ? "g-tile" : "g-hollow"} x={CX - 53 + i * 12} y={CY + 4} width={9} height={26} rx={1.5} />)}
+          {(Number(params.reach) ? [1, 2, 3].filter((far) => far <= Number(params.reach)) : [1, 2, 3, 4]).map((far) => <path key={far} className="g-wire" fill="none" d={`M${CX - far * 12} ${CY + 2} Q${CX - far * 6} ${CY - 10 - far * 8} ${CX} ${CY + 2} Q${CX + far * 6} ${CY - 10 - far * 8} ${CX + far * 12} ${CY + 2}`} />)}
+        </g>
+      );
+    case "PalmBlock":
+      // Two lanes side by side: looking back on the left, a wide dense part on the right.
+      return (
+        <g>
+          <path className="g-line" fill="none" d={`M${CX} ${CY - 42} V${CY - 34} M${CX - 25} ${CY - 24} V${CY - 34} H${CX + 25} V${CY - 24} M${CX - 25} ${CY + 24} V${CY + 34} H${CX + 25} V${CY + 24} M${CX} ${CY + 34} V${CY + 42}`} />
+          <rect className="g-hollow" x={CX - 45} y={CY - 24} width={40} height={48} rx={5} />
+          <rect className="g-solid" x={CX + 5} y={CY - 24} width={40} height={48} rx={5} />
+          <path className="g-wire" fill="none" d={`M${CX - 13} ${CY + 10} q-8 -26 -24 0 M${CX - 13} ${CY + 10} q-4 -14 -12 0`} />
+          {range(3).map((i) => <circle key={i} className="g-dot" cx={CX - 37 + i * 12} cy={CY + 12} r={2.5} />)}
+        </g>
+      );
+    case "CappedAttention":
+      // Scores rise, then level off below a limit.
+      return (
+        <g>
+          <path className="g-axis" d={`M${CX - 46} ${CY} H${CX + 46} M${CX} ${CY - 40} V${CY + 40}`} />
+          <path className="g-wire" fill="none" strokeDasharray="4 4" d={`M${CX - 46} ${CY - 30} H${CX + 46} M${CX - 46} ${CY + 30} H${CX + 46}`} />
+          <path className="g-line g-thick" fill="none" d={range(24).map((i) => `${i ? "L" : "M"}${(CX - 46 + i * 4).toFixed(1)} ${(CY - 28 * Math.tanh((i * 4 - 46) / 18)).toFixed(1)}`).join(" ")} />
+        </g>
+      );
+    case "SwitchExperts": {
+      // A railway switch: one track of several is connected.
+      const shown = Math.min(5, Number(params.experts));
+      const at = (i: number) => CY - ((shown - 1) * 18) / 2 + i * 18;
+      return (
+        <g>
+          {range(shown).map((i) => <rect key={i} className={i === 1 ? "g-solid" : "g-hollow"} x={CX + 6} y={at(i) - 6} width={38} height={12} rx={3} />)}
+          <path className="g-line g-thick" fill="none" d={`M${CX - 46} ${CY} H${CX - 30} L${CX + 6} ${at(1)}`} />
+          <circle className="g-dot" cx={CX - 30} cy={CY} r={5} />
+        </g>
+      );
+    }
+    case "DepthRouter":
+      // Most steps pass by the block, a few go through it.
+      return (
+        <g>
+          <rect className="g-hollow" x={CX - 46} y={CY - 14} width={92} height={28} rx={5} />
+          {range(6).map((i) => {
+            const x = CX - 37.5 + i * 15;
+            const on = i === 1 || i === 4;
+            return (
+              <g key={i}>
+                <path className={on ? "g-line g-thick" : "g-wire"} d={on ? `M${x} ${CY - 34} V${CY + 34}` : `M${x} ${CY - 34} V${CY - 20} M${x} ${CY + 20} V${CY + 34}`} />
+                <circle className={on ? "g-dot" : "g-neuron"} cx={x} cy={CY - 38} r={4} />
+              </g>
+            );
+          })}
+        </g>
+      );
+    case "ChunkedAttention":
+      // Three pieces. Looking back stops where the own piece begins.
+      return (
+        <g>
+          {range(12).map((i) => <rect key={i} className={i > 7 ? "g-solid" : "g-hollow"} x={CX - 52 + i * 8 + Math.floor(i / 4) * 5} y={CY} width={6} height={28} rx={1.5} />)}
+          {range(3).map((i) => <path key={i} className="g-line" d={`M${CX + 49} ${CY - 4} Q${CX + 34 + i * 5} ${CY - 32 + i * 8} ${CX + 25 + i * 8} ${CY - 4}`} />)}
+          {range(2).map((i) => <path key={i} className="g-line g-thick" d={`M${CX - 18.5 + i * 37} ${CY - 10} V${CY + 34}`} />)}
+        </g>
+      );
+    case "SharedKeyAttention":
+      // Many questions, one history.
+      return (
+        <g>
+          {range(5).map((i) => <circle key={i} className="g-hollow" cx={CX - 44 + i * 22} cy={CY - 26} r={6} />)}
+          {range(5).map((i) => <path key={i} className="g-line" d={`M${CX - 44 + i * 22} ${CY - 18} L${CX - 8 + i * 4} ${CY + 8}`} />)}
+          <rect className="g-solid" x={CX - 40} y={CY + 11} width={80} height={16} rx={3} />
+        </g>
+      );
+    case "SigmoidExperts":
+      // Each expert has its own dial; the winner and the shared one are filled.
+      return (
+        <g>
+          {range(5).map((i) => <rect key={i} className={i === 1 ? "g-solid" : "g-hollow"} x={CX - 52 + i * 17} y={CY + 6} width={13} height={24} rx={3} />)}
+          {[12, 26, 8, 16, 5].map((tall, i) => <path key={i} className="g-line g-thick" d={`M${CX - 45.5 + i * 17} ${CY} V${CY - tall}`} />)}
+          <rect className="g-solid" x={CX + 38} y={CY - 26} width={13} height={56} rx={3} />
+        </g>
+      );
+    case "PerLayerInput":
+      // Every layer has a small table next to it.
+      return (
+        <g>
+          {range(3).map((i) => <rect key={i} className="g-sheet" x={CX - 12} y={CY - 32 + i * 24} width={58} height={16} rx={4} />)}
+          {range(3).map((i) => <path key={i} className="g-line g-thick" d={`M${CX - 29} ${CY - 24 + i * 24} H${CX - 15}`} />)}
+          {range(6).map((i) => <rect key={i} className={i % 2 ? "g-hollow" : "g-solid"} x={CX - 48} y={CY - 32 + i * 8 + Math.floor(i / 2) * 8} width={18} height={7} rx={1.5} />)}
+        </g>
+      );
     case "TransformerXLBlock":
       // Two segments side by side; the last step looks back into both.
       return (

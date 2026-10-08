@@ -40,6 +40,9 @@ import { DYNAMIC_DEFS } from "./dynamic";
 import { FREQUENCY_DEFS } from "./frequency";
 import { SPEECH_DEFS } from "./speech";
 import { RECURRENT_DEFS } from "./recurrent";
+import { ENCODERS_DEFS } from "./encoders";
+import { CHATLMS_DEFS } from "./chatlms";
+import { NEWLMS_DEFS } from "./newlms";
 import { LONGTERM_DEFS } from "./longterm";
 import { STATESPACE_DEFS } from "./statespace";
 import { BACKBONES_DEFS } from "./backbones";
@@ -1048,6 +1051,9 @@ const DEFS: LayerDef[] = [
   ...FREQUENCY_DEFS,
   ...SPEECH_DEFS,
   ...RECURRENT_DEFS,
+  ...ENCODERS_DEFS,
+  ...CHATLMS_DEFS,
+  ...NEWLMS_DEFS,
   ...LONGTERM_DEFS,
   ...STATESPACE_DEFS,
 ];
