@@ -55,6 +55,7 @@ export const STARTERS: Template[] = [
   fromRecipe("review-transformer", "Review reader", "A tiny transformer that reads sentiment.", { id: "reviews" }, "embed 24 > position > transformer 1 2 48 > globalavg", { lr: 0.003, epochs: 20 }),
   fromRecipe("photo-cnn", "Photo classifier", "A deeper net for color photos.", { id: "cifar10" }, "conv 32 > batchnorm > relu > pool > conv 64 > batchnorm > relu > pool > conv 128 > batchnorm > relu > globalavg > dropout 0.3", { batchSize: 64, epochs: 15, lr: 0.001 }),
   fromRecipe("gpt", "Tiny GPT", "Learns to write Shakespeare one letter at a time.", { id: "text" }, "embed 128 > position > gpt 3 4 512 > layernorm", { lr: 0.001, batchSize: 64, epochs: 10 }),
+  fromRecipe("play-catch", "Play Catch", "A small DQN. It learns a game from rewards alone.", { id: "catch" }, "conv 16 3x3 > relu > pool > conv 32 3x3 > relu > flatten > dense 64 > relu", { lr: 0.001, batchSize: 64, epochs: 15 }),
 ];
 
 /** Real architectures, scaled down. */

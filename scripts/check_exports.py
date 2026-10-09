@@ -7,7 +7,8 @@
 For each export: build it, push a batch through, and compare the output shape
 and weight count with what the app shows. Networks that write must not see later
 letters. Notebooks are run cell by cell, and
-those on generated data or small made-up files are trained for one epoch.
+those on generated data or small made-up files are trained for one epoch (games are
+played for one).
 Nothing is downloaded.
 """
 import contextlib
@@ -28,7 +29,7 @@ import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
 torch.set_num_threads(2)
-GENERATED = {"spiral", "circles", "waves", "reviews", "csv", "shapes", "boxes", "text"}
+GENERATED = {"spiral", "circles", "waves", "reviews", "csv", "shapes", "boxes", "text", "catch"}
 
 
 def write_csv():

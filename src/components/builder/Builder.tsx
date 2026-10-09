@@ -42,7 +42,7 @@ import { Walkthrough } from "./Walkthrough";
 const nodeTypes = { layer: FlowNode };
 const edgeTypes = { flow: FlowEdge };
 const FIT = { padding: 0.12, minZoom: 0.4, maxZoom: 1.1 };
-const ANSWERS = { classify: "pick a label", detect: "find objects", write: "guess the next letter" };
+const ANSWERS = { classify: "pick a label", detect: "find objects", write: "guess the next letter", play: "score each move" };
 type Tab = "layer" | "setup" | "code";
 type Sheet = "add" | "details" | null;
 

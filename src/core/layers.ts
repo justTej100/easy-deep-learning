@@ -980,7 +980,7 @@ const DEFS: LayerDef[] = [
     stem: "output",
     label: "Output",
     category: "io",
-    what: "The answer. What it holds depends on your data: a score per class, boxes around objects, or the next letter.",
+    what: "The answer. What it holds depends on your data: a score per class, boxes around objects, the next letter, or a score per move in a game.",
     why: "It is sized from your dataset, so the numbers always line up.",
     analogy: "The scoreboard.",
     fields: [
@@ -1012,6 +1012,7 @@ const DEFS: LayerDef[] = [
         if (t.shape[0] !== ctx.input.shape[0]) return { error: `Output needs one step per letter (${ctx.input.shape[0]}), but it is receiving ${t.shape[0]}.` };
         return { out: { shape: [t.shape[0], ctx.vocab] } };
       }
+      if (p.goal === "rebuild" && ctx.task === "play") return { error: "A game needs a score for every move, not a copy of the screen.", fix: { kind: "set", key: "goal", value: "classify", label: "Set the goal to Answer" } };
       if (p.goal === "rebuild" && ctx.input.tokens) return { error: "Text cannot be rebuilt here.", fix: { kind: "set", key: "goal", value: "classify", label: "Set the goal to Answer" } };
       if (p.goal === "rebuild" && sameSize(t.shape, ctx.input.shape)) return { out: { shape: ctx.input.shape } };
       return need("Output", t, [1], "a plain list of numbers", FLATTEN_FIX) ?? { out: { shape: p.goal === "rebuild" ? ctx.input.shape : [ctx.classes] } };

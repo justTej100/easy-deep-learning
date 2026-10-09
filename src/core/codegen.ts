@@ -42,6 +42,7 @@ import { PICTURES_KERAS, PICTURES_TORCH } from "./picturesCode";
 import { ATTENTION_KERAS, ATTENTION_TORCH } from "./attentionCode";
 import { MEMORY_KERAS, MEMORY_TORCH } from "./memoryCode";
 import { VISION_KERAS, VISION_TORCH } from "./visionCode";
+import { GAME_SETTINGS, gameCode, playTraining } from "./play";
 import { detectData, detectTools, textData, writeTool } from "./tasks";
 import type { Project } from "./types";
 
@@ -197,6 +198,8 @@ def make_data(count, seed=0):
       return detectData(d, framework);
     case "text":
       return textData(p, d);
+    case "catch":
+      return gameCode(framework);
     case "csv":
       return `
 CSV_FILE = "data.csv"  # put your spreadsheet next to this file
@@ -219,6 +222,7 @@ def load_arrays():
 
 function torchData(p: Project, d: Dataset): string {
   const arrays = numpyData(p, d, "pytorch");
+  if (arrays && d.task === "play") return arrays;
   if (arrays) {
     return `${arrays.replace(/^\n/, "")}
 
@@ -250,6 +254,7 @@ def load_data():
 
 function kerasData(p: Project, d: Dataset, rebuild: boolean): string {
   const arrays = numpyData(p, d, "keras");
+  if (arrays && d.task === "play") return arrays;
   if (arrays) return `${arrays.replace(/^\n/, "")}\n\n\nload_data = load_arrays`;
   if (d.id === "images") {
     const [c, h, w] = d.input.shape;
@@ -283,13 +288,14 @@ function settings(p: Project, d: Dataset, grid: number[] | null): CodeLine[] {
   return block(`
 EPOCHS = ${p.training.epochs}
 BATCH_SIZE = ${p.training.batchSize}
-LEARNING_RATE = ${p.training.lr}${d.classNames.length ? `\nCLASSES = ${pyList(d.classNames)}` : ""}${grid ? `\nGRID = (${grid.join(", ")})  # the picture is split into this many rows and columns of cells` : ""}`);
+LEARNING_RATE = ${p.training.lr}${d.classNames.length ? `\n${d.task === "play" ? "MOVES" : "CLASSES"} = ${pyList(d.classNames)}` : ""}${grid ? `\nGRID = (${grid.join(", ")})  # the picture is split into this many rows and columns of cells` : ""}${d.task === "play" ? GAME_SETTINGS : ""}`);
 }
 
 const standardImports = (d: Dataset) => [
   ...(d.id === "boxes" || d.id === "text" ? ["from pathlib import Path"] : []),
   ...(d.id === "text" ? ["from urllib.request import urlretrieve"] : []),
-  ...(d.id === "boxes" || d.id === "text" ? [""] : []),
+  ...(d.task === "play" ? ["from collections import deque"] : []),
+  ...(d.id === "boxes" || d.id === "text" || d.task === "play" ? [""] : []),
 ];
 
 /** Rows and columns of the detection grid. A rebuilding network still needs one to load the boxes. */
@@ -302,6 +308,7 @@ const JOB_NOTES: Record<Job, string> = {
   rebuild: "The network is scored on how closely it copies its input.",
   detect: "Every cell of the grid says whether an object is centered there, where its edges are, and what it is. The result is drawn at the end.",
   write: "The network guesses the next letter at every step. When it is done, it writes something.",
+  play: "Deep Q-learning. The network plays many games at once, remembers what happened, and learns from random memories. It starts with random moves and trusts itself more and more. At the end it plays one game for you.",
 };
 
 const FINISH: Record<Job, string> = {
@@ -309,6 +316,7 @@ const FINISH: Record<Job, string> = {
   rebuild: "",
   detect: "\n    show_results(model, x_test)",
   write: "\n    print(write(model))",
+  play: "",
 };
 
 const torchEvaluate = (rebuild: boolean) => `def evaluate(model, loader, device):
@@ -445,7 +453,7 @@ function torchSections(p: Project, a: Analysis, d: Dataset): CodeSection[] {
     "import torch",
     ...(d.id === "boxes" ? ["from PIL import Image"] : []),
     "from torch import nn",
-    `from torch.utils.data import DataLoader${numpy ? ", TensorDataset" : ""}`,
+    ...(job === "play" ? [] : [`from torch.utils.data import DataLoader${numpy ? ", TensorDataset" : ""}`]),
     ...(vision ? ["from torchvision import datasets, transforms"] : []),
   ];
 
@@ -474,7 +482,7 @@ function torchSections(p: Project, a: Analysis, d: Dataset): CodeSection[] {
     {
       title: "Training",
       note: JOB_NOTES[job],
-      lines: block(`${job === "detect" ? `${detectTools("pytorch").trim()}\n\n\n` : job === "write" ? `${writeTool("pytorch").trim()}\n\n\n` : torchEvaluate(rebuild)}${job === "write" ? `def next_letter_loss(pred, y):
+      lines: block(job === "play" ? playTraining("pytorch", optimizer) : `${job === "detect" ? `${detectTools("pytorch").trim()}\n\n\n` : job === "write" ? `${writeTool("pytorch").trim()}\n\n\n` : torchEvaluate(rebuild)}${job === "write" ? `def next_letter_loss(pred, y):
     return nn.functional.cross_entropy(pred.flatten(0, 1), y.flatten())
 
 
@@ -494,7 +502,7 @@ def evaluate(model, loader, device):
 
     model = Network().to(device)
     optimizer = ${optimizer}
-    loss_fn = ${{ classify: "nn.CrossEntropyLoss()", rebuild: "nn.MSELoss()", detect: "detection_loss", write: "next_letter_loss" }[job]}
+    loss_fn = ${{ classify: "nn.CrossEntropyLoss()", rebuild: "nn.MSELoss()", detect: "detection_loss", write: "next_letter_loss" }[job as Exclude<Job, "play">]}
 
     for epoch in range(EPOCHS):
         model.train()
@@ -509,7 +517,7 @@ def evaluate(model, loader, device):
             ? `found, right = score_boxes(model, x_test, grid_test.numpy())
         print(f"epoch {epoch + 1}/{EPOCHS}  loss {loss.item():.4f}  objects found {found:.1%}  guesses right {right:.1%}")`
             : `score = evaluate(model, test_loader, device)
-        print(f"epoch {epoch + 1}/{EPOCHS}  loss {loss.item():.4f}  ${{ classify: "test accuracy {score:.1%}", rebuild: "test error {score:.4f}", write: "letters right {score:.1%}" }[job]}")`
+        print(f"epoch {epoch + 1}/{EPOCHS}  loss {loss.item():.4f}  ${{ classify: "test accuracy {score:.1%}", rebuild: "test error {score:.4f}", write: "letters right {score:.1%}" }[job as Exclude<Job, "play" | "detect">]}")`
         }
 
     torch.save(model.state_dict(), "model.pt")${FINISH[job]}
@@ -659,7 +667,7 @@ function kerasSections(p: Project, a: Analysis, d: Dataset): CodeSection[] {
         ...(needsNumpy ? [{ text: "import numpy as np" }] : []),
         ...(d.id === "csv" ? [{ text: "import pandas as pd" }] : []),
         { text: "import keras" },
-        { text: `from keras import layers${job === "detect" || needsOps ? ", ops" : ""}` },
+        { text: `from keras import layers${job === "detect" || job === "play" || needsOps ? ", ops" : ""}` },
         ...(d.id === "boxes" ? [{ text: "from PIL import Image" }] : []),
         { text: "" },
         ...settings(p, d, grid),
@@ -681,7 +689,7 @@ function kerasSections(p: Project, a: Analysis, d: Dataset): CodeSection[] {
       title: "Training",
       note: JOB_NOTES[job],
       lines: block(
-        (job === "detect" ? `${detectTools("keras").trim()}\n\n` : job === "write" ? `${writeTool("keras").trim()}\n\n` : "") + (folder
+        job === "play" ? playTraining("keras", optimizer) : (job === "detect" ? `${detectTools("keras").trim()}\n\n` : job === "write" ? `${writeTool("keras").trim()}\n\n` : "") + (folder
           ? `
 def main():
     model = build_network()
@@ -711,8 +719,8 @@ export function generate(p: Project, framework: Framework, a = analyze(p)): Gene
   if (!a.ok) return { ok: false, error: a.problem?.message ?? "Connect your layers to the output first." };
   const d = resolveData(p.data);
   const sections = framework === "pytorch" ? torchSections(p, a, d) : kerasSections(p, a, d);
-  const needs = framework === "pytorch" ? `torch${d.kind === "image" && d.task !== "detect" ? " torchvision" : ""}` : 'keras tensorflow "numpy<2.6"';
-  const extra = d.id === "csv" ? " pandas" : d.task === "detect" ? " numpy matplotlib pillow" : "";
+  const needs = framework === "pytorch" ? `torch${d.kind === "image" && d.task !== "detect" && d.task !== "play" ? " torchvision" : ""}` : 'keras tensorflow "numpy<2.6"';
+  const extra = d.id === "csv" ? " pandas" : d.task === "detect" ? " numpy matplotlib pillow" : d.task === "play" && framework === "pytorch" ? " numpy" : "";
   const intro = block(`"""
 ${p.name.replace(/["\\]/g, "'")}
 

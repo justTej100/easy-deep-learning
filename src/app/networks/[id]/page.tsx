@@ -16,7 +16,7 @@ import type { NetNode } from "@/core/types";
 export const dynamicParams = false;
 export const generateStaticParams = () => PAGES.map(({ id }) => ({ id }));
 
-const JOBS = { classify: "picks a label", detect: "finds objects and draws boxes", write: "guesses the next letter" };
+const JOBS = { classify: "picks a label", detect: "finds objects and draws boxes", write: "guesses the next letter", play: "picks the next move in a game" };
 const ORIGINALS: Record<string, string> = { varies: "The original came in many sizes.", "not published": "The size of the original was not published." };
 const nameOf = (id: string) => PAGES.find((p) => p.id === id)!.name;
 

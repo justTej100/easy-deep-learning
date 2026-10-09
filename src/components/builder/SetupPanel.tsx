@@ -46,7 +46,7 @@ export function SetupPanel({ project, analysis, edit }: { project: Project; anal
             <dd>{fmt(d.input.shape)}</dd>
           </div>
           <div>
-            <dt>{d.task === "write" ? "Different characters" : "Classes"}</dt>
+            <dt>{d.task === "write" ? "Different characters" : d.task === "play" ? "Moves" : "Classes"}</dt>
             <dd>{d.task === "write" ? d.vocab : d.classNames.length}</dd>
           </div>
         </dl>
@@ -131,7 +131,7 @@ export function SetupPanel({ project, analysis, edit }: { project: Project; anal
         <div className="setting">
           <label htmlFor="epochs">Epochs</label>
           <NumberField id="epochs" value={training.epochs} min={1} max={500} onChange={(epochs) => setTraining({ epochs: Math.round(epochs) })} />
-          <p className="hint">How many times it sees all the data.</p>
+          <p className="hint">{d.task === "play" ? "One epoch is 200 moves in each of 32 games." : "How many times it sees all the data."}</p>
         </div>
         <div className="setting">
           <label htmlFor="batch">Batch size</label>

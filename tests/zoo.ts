@@ -27,6 +27,7 @@ export const ZOO: Record<string, Project> = {
   detect_chain: chain("shapes", "convblock 6 5 2 > csp 5 2 > sppf > silu > depthwise 8 5 2 > upsample 2 > pool"),
   detect_folder: chain("boxes", "convblock 4 3 2 > pool 4", { channels: 1, size: 32, classNames: ["cat"] }),
   detect_autoencoder: chain("shapes", "pool 8 > flatten > dense 8 > rebuild"),
+  game_dense: chain("catch", "avgpool 2 > flatten > dense 9 > batchnorm > tanh"),
   text_gru: chain("text", "embed 6 > gru 8 2 > batchnorm", { size: 16 }),
   text_swapped: chain("text", "embed 8 > position > transformer 1 2 8 > bilstm 4 > attention 2", { size: 12 }),
   text_gpt2_parts: chain("text", "embed 12 > learnedpos > causalattention 3 > ffn 20 > swiglu 14 > situglu 10 > rmsnorm > situ", { size: 20 }),

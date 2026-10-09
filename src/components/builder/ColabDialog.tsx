@@ -7,6 +7,7 @@ const RESULT = {
   classify: "Accuracy prints after every epoch.",
   detect: "When it finishes, it draws the boxes it found.",
   write: "When it finishes, it writes a few lines for you.",
+  play: "The average reward prints after every epoch. When it finishes, it plays one game for you.",
 };
 
 export function ColabDialog({ project, file, onClose }: { project: Project; file: string; onClose: () => void }) {

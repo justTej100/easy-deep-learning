@@ -148,6 +148,14 @@ describe("finding objects and writing text", () => {
     expect(fixed.nodes.map((n) => n.type)).not.toEqual(expect.arrayContaining(["TransformerEncoder"]));
   });
 
+  it("a game gets one score per move and cannot be rebuilt", () => {
+    const p = forData("catch", "flatten");
+    expect(analyze(p).info.get("output")!.out!.shape).toEqual([3]);
+    p.nodes.at(-1)!.params.goal = "rebuild";
+    expect(analyze(p).problem?.message).toMatch(/every move/);
+    expect(analyze(autoFix(p)).problem).toBeNull();
+  });
+
   it("keeps a single class for a detector but not for a classifier", () => {
     expect(cleanData({ id: "boxes", classNames: ["cat"] }).classNames).toEqual(["cat"]);
     expect(cleanData({ id: "images", classNames: ["cat"] }).classNames).toHaveLength(2);

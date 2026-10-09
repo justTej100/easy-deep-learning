@@ -1,5 +1,6 @@
 import type { DataConfig, DatasetId, Task, Tensor } from "./types";
 import type { NetContext } from "./layers";
+import { GAME_SIZE } from "./play";
 
 export type DataKind = "image" | "points" | "series" | "tokens" | "table";
 
@@ -10,6 +11,7 @@ export type Dataset = {
   kind: DataKind;
   task: Task;
   input: Tensor;
+  /** The labels to pick from, or the moves of a game. */
   classNames: string[];
   vocab: number;
   /** Anything the user has to do before running the exported code. */
@@ -118,6 +120,14 @@ const BASE: Record<DatasetId, Fixed> = {
     task: "write",
     vocab: CHARACTER_COUNT,
     note: "To learn from your own writing, upload it to Colab as data.txt. Otherwise it downloads a little Shakespeare.",
+  },
+  catch: {
+    name: "Play a game",
+    blurb: "Move a paddle to catch a falling ball. Nobody shows it the right move: it learns from rewards.",
+    kind: "image",
+    task: "play",
+    input: { shape: [3, GAME_SIZE, GAME_SIZE] },
+    classNames: ["Left", "Stay", "Right"],
   },
 };
 

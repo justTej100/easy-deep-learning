@@ -332,10 +332,11 @@ export type DatasetId =
   | "images"
   | "shapes"
   | "boxes"
-  | "text";
+  | "text"
+  | "catch";
 
 /** What the network is asked for. The dataset decides. */
-export type Task = "classify" | "detect" | "write";
+export type Task = "classify" | "detect" | "write" | "play";
 
 export type DataConfig = {
   id: DatasetId;

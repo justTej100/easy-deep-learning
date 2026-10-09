@@ -8,13 +8,16 @@
 
 Two things are measured in PyTorch on made-up data, so nothing is downloaded:
 
-  score  how well it does on examples it has not seen (0 to 1)
+  score  how well it does on examples it has not seen (0 to 1), or for a game,
+         how far it gets from random play (0) to never missing (1)
   cost   time per training step, divided by the time a plain reference network
          takes on the same machine right next to it
 
 A network fails when its score drops well below the saved one or its cost rises
 well above it. The slack is wide because small runs are noisy.
 """
+import contextlib
+import io
 import json
 import os
 import pathlib
@@ -29,7 +32,11 @@ from torch import nn
 
 torch.set_num_threads(2)
 SLACK_SCORE, SLACK_COST = 0.6, 3.0  # keep 60% of the score; at most three times the time
-SLOW_STARTERS = {"inception": 2, "inceptionnext": 4, "lstm": 5, "nin": 2, "perceiver": 4, "squeezenet": 4, "vgg": 3}  # these sit still for a while before they learn, so they get more steps
+# These sit still for a while before they learn, so they get more steps.
+SLOW_STARTERS = {
+    "blip2": 3, "cfc": 2, "coca": 3, "inception": 2, "inceptionnext": 4, "lstm": 5, "mae": 3, "memn2n": 3,
+    "nin": 2, "perceiver": 4, "pvt": 3, "siglip": 3, "squeezenet": 4, "vgg": 3,
+}
 SKIP = {"alexnet_full"}  # its original size is for show, and far too slow here
 
 folder = pathlib.Path(sys.argv[1]).resolve()
@@ -122,12 +129,35 @@ def next_letter(pred, y):
     return nn.functional.cross_entropy(pred.flatten(0, 1), y.flatten())
 
 
+def play(scope):
+    """Run the export's own training for a few epochs, timing every lesson."""
+    took, lesson = [], scope["learn"]
+
+    def timed(*args):
+        start = time.perf_counter()
+        loss = lesson(*args)
+        took.append(time.perf_counter() - start)
+        return loss
+
+    scope.update(learn=timed, EPOCHS=6)
+    with contextlib.redirect_stdout(io.StringIO()):
+        model = scope["main"]()
+    rng = np.random.default_rng(1)
+    luck = scope["average_reward"](lambda screens: rng.integers(len(scope["MOVES"]), size=len(screens)))
+    reward = scope["average_reward"](lambda screens: scope["best_moves"](model, screens))
+    return max(0.0, (reward - luck) / (1 - luck)), float(np.median(took[2:]))
+
+
 def measure(name):
     meta = json.loads((folder / f"{name}.json").read_text())
     scope = {"__name__": "export"}
     exec(compile((folder / f"{name}.pytorch.py").read_text(encoding="utf8"), name, "exec"), scope)
     torch.manual_seed(0)
     rng = np.random.default_rng(0)
+    if meta["data"] == "catch":
+        score, cost = play(scope)
+        reference = train(plain_picture(3), lambda n: digits(n, (3, 32, 32), rng), nn.CrossEntropyLoss(), 1e-3, steps=14)
+        return round(score, 3), round(cost / reference, 2)
     model = scope["Network"]()
     shape, rate = meta["input"], scope["LEARNING_RATE"]
     longer = SLOW_STARTERS.get(name.removeprefix("template_"), 1)
@@ -137,10 +167,13 @@ def measure(name):
         reference = train(PlainText(), pick, next_letter, 1e-3, steps=14)
         x, y = pick(128)
         judge = lambda out: (out.argmax(-1) == y).float().mean().item()  # noqa: E731
-    elif meta["out"] == shape:  # rebuild: how much of the picture is explained
-        pick = lambda n: (lambda x: (x, x))(digits(n, shape, rng)[0])  # noqa: E731
-        cost = train(model, pick, nn.MSELoss(), rate, steps=100)
-        reference = train(plain_picture(shape[0]), lambda n: digits(n, shape, rng), nn.CrossEntropyLoss(), 1e-3, steps=14)
+    elif meta["out"] == shape:  # rebuild: how much of the picture, or of the signal, is explained
+        picture = len(shape) == 3
+        examples = None if picture else scope["load_data"]()[0].tensors[0]
+        pick = lambda n: (lambda x: (x, x))(digits(n, shape, rng)[0] if picture else examples[rng.integers(0, len(examples), n)])  # noqa: E731
+        cost = train(model, pick, nn.MSELoss(), rate, steps=100 * longer)
+        size = shape if picture else (3, 32, 32)
+        reference = train(plain_picture(size[0]), lambda n: digits(n, size, rng), nn.CrossEntropyLoss(), 1e-3, steps=14)
         x, y = pick(128)
         judge = lambda out: max(0.0, 1 - ((out - y).square().mean() / y.var()).item())  # noqa: E731
     elif len(shape) == 3 and len(meta["out"]) == 1:
@@ -161,7 +194,7 @@ def measure(name):
         loss = scope["detection_loss"] if detect else nn.CrossEntropyLoss()
         x, y = (t[:256] for t in test_data.tensors)
         before = loss(model.eval()(x), y).item()
-        cost = train(model, pick, loss, rate, steps=100 if detect else 400)
+        cost = train(model, pick, loss, rate, steps=100 if detect else 400 * longer)
         reference = train(plain_picture(3), lambda n: digits(n, (3, 32, 32), rng), nn.CrossEntropyLoss(), 1e-3, steps=14)
         judge = lambda out: max(0.0, 1 - loss(out, y).item() / before)  # noqa: E731
     model.eval()
