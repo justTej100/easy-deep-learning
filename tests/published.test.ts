@@ -554,6 +554,60 @@ describe("published weight counts", () => {
     const size = { heads: 8, size: 64, inner: 1024 };
     expect((12 * (big(512, "GatedTransformerXL", size) - big(512, "GatedTransformerXL", { ...size, gate: false }))) / 1e6).toBeCloseTo(66.4 - 28.6, 1);
   });
+  it("SigLIP B/16", () => {
+    const layers = 12 * big(768, "TransformerEncoder", { heads: 12, ff: 3072, layers: 1 });
+    const see = 768 * 16 * 16 * 3 + 768 + 196 * 768 + layers + 2 * 768 + big(768, "ProbePool", { heads: 12 });
+    const read = 32_000 * 768 + 64 * 768 + layers + 2 * 768 + 768 * 768 + 768;
+    expect(see + read + 2).toBe(203_155_970); // the 2 are the sharpness and the bias of its loss
+  });
+  it("Fourier Neural Operator, the 2D one", () => {
+    // 414,517 in the paper. It reads 10 earlier moments and 2 numbers for the place, and has a batch norm per layer.
+    expect(4 * LAYERS.FourierOperator.params([{ shape: [20, 64, 64] }], { modes: 8 }, netContext(resolveData({ id: "cifar10" }))) + 4 * 40 + (12 * 20 + 20) + (20 * 128 + 128) + 129).toBe(414_517);
+  });
+  it("ViG-Ti, given as 7.1 million", () => {
+    const block = LAYERS.VisionGraphBlock.params([{ shape: [192, 14, 14] }], LAYERS.VisionGraphBlock.defaults, netContext(resolveData({ id: "cifar10" })));
+    const stem = [[3, 24], [24, 48], [48, 96], [96, 192], [192, 192]].reduce((sum, [i, o]) => sum + 9 * i * o + 3 * o, 0);
+    const total = 12 * block + stem + 192 * 196 + (192 * 1024 + 3 * 1024) + 1_025_000;
+    expect(Math.floor(total / 1e5) / 10).toBe(7.1);
+  });
+  it("DINOv2 S/14 with registers, for 518 pixels", () => {
+    const body = LAYERS.SelfTaughtTransformer.params([{ shape: [1369, 384] }], { ...LAYERS.SelfTaughtTransformer.defaults, layers: 12, heads: 6, inner: 1536 }, netContext(resolveData({ id: "cifar10" })));
+    const start = 14 * 14 * 3 * 384 + 384 + 1369 * 384; // tiles, and a place for each
+    expect(body + start + 2 * 384).toBe(22_057_344);
+  });
+  it("DINOv3 S/16", () => {
+    const body = LAYERS.SelfTaughtTransformer.params([{ shape: [256, 384] }], { ...LAYERS.SelfTaughtTransformer.defaults, layers: 12, heads: 6, inner: 1536, rotary: true }, netContext(resolveData({ id: "cifar10" })));
+    expect(body + 16 * 16 * 3 * 384 + 384 + 2 * 384).toBe(21_586_944);
+  });
+  it("EVA-02 B/14", () => {
+    const body = LAYERS.EvaTransformer.params([{ shape: [256, 768] }], { layers: 12, heads: 12, inner: 2048, level: true }, netContext(resolveData({ id: "cifar10" })));
+    const start = 14 * 14 * 3 * 768 + 768 + 258 * 768; // tiles, the class token, and a place for each
+    expect(body + start + 2 * 768).toBe(85_758_720);
+  });
+  it("SAM 2 tiny encoder", () => {
+    const blocks = ["hiera 96 1 8", "halfhiera 192 2 8", "hiera 192 2 4", "halfhiera 384 4 4", times(6, "hiera 384 4 14"), "halfhiera 768 8 14", "hiera 768 8 7"].join(" > ");
+    expect(weights(`conv 96 7x7 s4 > tiledposition 8 7 > ${blocks} > globalavg > layernorm`, 769_000)).toBe(26_851_008);
+  });
+  it("SANA 1.6B", () => {
+    // Our block at the original size, plus what we leave out: reading the text, and being told the amount of noise.
+    const d = 2240;
+    const write = (n: number) => {
+      const r = parseRecipe(`patches 4 8 > dense ${d} > sana ${n} 16 ${2.5 * d}`);
+      return analyze(buildChain(r.layers, { name: "t", data: { id: "cifar10" } })).totalParams;
+    };
+    const dense = (i: number, o: number) => i * o + o;
+    const layer = write(2) - write(1) - 4 * d + 6 * d + 4 * dense(d, d);
+    const around = dense(32, d) + dense(256, d) + dense(d, d) + dense(d, 6 * d) + dense(2304, d) + dense(d, d) + dense(d, 32) + 2 * d;
+    expect((20 * layer + around) / 1e6).toBeCloseTo(1604, -1);
+  });
+  // The backbone of RTMDet, as published for ImageNet.
+  it.each([[1, 1, 27.16], [0.75, 0.67, 13.05], [0.5, 0.33, 4.89]])("CSPNeXt at width %f", (wide, deep, millions) => {
+    const c = (v: number) => v * wide;
+    const rounds = (v: number) => Math.max(1, Math.round(v * deep));
+    const stage = (v: number, depth: number) => `convblock ${c(v)} 3 2 > cspnext ${c(v)} ${rounds(depth)}`;
+    const net = `convblock ${c(32)} 3 2 > convblock ${c(32)} 3 > convblock ${c(64)} 3 > ${stage(128, 3)} > ${stage(256, 6)} > ${stage(512, 6)} > conv ${c(1024)} 3x3 s2 > batchnorm > silu > sppf > plaincspnext ${c(1024)} ${rounds(3)} > globalavg`;
+    expect(weights(net, c(1024)) / 1e6).toBeCloseTo(millions, 2);
+  });
   it("DINO-WM predictor", () => {
     // 384 features from DINOv2 and 10 for the move. The paper says 19 million.
     const layers = (count: number) => weights(`patches 16 394 > framepredictor ${count} 16 64 2048 1 > globalavg`);

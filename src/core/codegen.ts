@@ -26,6 +26,11 @@ import { FORECAST_KERAS, FORECAST_TORCH } from "./forecastCode";
 import { VALUES_KERAS, VALUES_TORCH } from "./valuesCode";
 import { POLICIES_KERAS, POLICIES_TORCH } from "./policiesCode";
 import { ROBOTS_KERAS, ROBOTS_TORCH } from "./robotsCode";
+import { TOGETHER_KERAS, TOGETHER_TORCH } from "./togetherCode";
+import { SCIENCE_KERAS, SCIENCE_TORCH } from "./scienceCode";
+import { SEERS_KERAS, SEERS_TORCH } from "./seersCode";
+import { IMAGEGEN_KERAS, IMAGEGEN_TORCH } from "./imagegenCode";
+import { REALTIME_KERAS, REALTIME_TORCH } from "./realtimeCode";
 import { WORLDS_KERAS, WORLDS_TORCH } from "./worldsCode";
 import { VLAS_KERAS, VLAS_TORCH } from "./vlasCode";
 import { FOUNDATION_KERAS, FOUNDATION_TORCH } from "./foundationCode";
@@ -347,6 +352,11 @@ const TORCH_HELPERS: Record<string, string> = {
   ...VALUES_TORCH,
   ...POLICIES_TORCH,
   ...ROBOTS_TORCH,
+  ...TOGETHER_TORCH,
+  ...SCIENCE_TORCH,
+  ...SEERS_TORCH,
+  ...IMAGEGEN_TORCH,
+  ...REALTIME_TORCH,
   ...WORLDS_TORCH,
   ...VLAS_TORCH,
   ...FOUNDATION_TORCH,
@@ -533,6 +543,11 @@ const KERAS_HELPERS: Record<string, string> = {
   ...VALUES_KERAS,
   ...POLICIES_KERAS,
   ...ROBOTS_KERAS,
+  ...TOGETHER_KERAS,
+  ...SCIENCE_KERAS,
+  ...SEERS_KERAS,
+  ...IMAGEGEN_KERAS,
+  ...REALTIME_KERAS,
   ...WORLDS_KERAS,
   ...VLAS_KERAS,
   ...FOUNDATION_KERAS,

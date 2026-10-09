@@ -418,6 +418,50 @@ function BlockMark({ type, params, x, y, w, h }: { type: LayerType; params: Para
     case "ImpalaStage":
       // A large picture, halved, then two touch-ups.
       return <g>{box(0.08, 0.08, 0.6, 0.6, "g-line")}{box(0.42, 0.42, 0.3, 0.3, "g-solid")}<path className="g-line" d={`M${at(0.72, 0.52)} H${x + w * 0.9} V${y + h * 0.9} H${x + w * 0.52} V${y + h * 0.72}`} /></g>;
+    case "FourierOperator":
+      // A slow wave and a faster one, kept, and a very fast one, dropped.
+      return (
+        <g>
+          {[1, 2, 5].map((waves, i) => <path key={waves} className={i < 2 ? "g-line g-thick" : "g-wire"} fill="none" d={`M${range(41).map((k) => at(0.08 + (k / 40) * 0.84, 0.22 + i * 0.29 - Math.sin((k / 40) * waves * 2 * Math.PI) * 0.09)).join(" L")}`} />)}
+        </g>
+      );
+    case "SliceAttention":
+      // Spots of three kinds, each kind scattered over the map.
+      return <g>{range(25).map((i) => box(0.06 + (i % 5) * 0.18, 0.06 + Math.floor(i / 5) * 0.18, 0.14, 0.14, ["g-solid", "g-line", "g-window"][[0, 0, 1, 1, 2, 0, 1, 1, 2, 2, 1, 1, 2, 0, 0, 1, 2, 2, 0, 1, 2, 2, 0, 1, 1][i]]))}</g>;
+    case "VisionGraphBlock":
+      // One spot, linked to those that look like it.
+      return (
+        <g>
+          <path className="g-line" d={[[0.12, 0.14], [0.86, 0.24], [0.2, 0.84], [0.8, 0.8]].map(([u, v]) => `M${at(0.46, 0.5)} L${at(u, v)}`).join(" ")} />
+          {[[0.12, 0.14], [0.86, 0.24], [0.2, 0.84], [0.8, 0.8]].map(([u, v]) => box(u - 0.07, v - 0.07, 0.14, 0.14))}
+          {box(0.37, 0.41, 0.18, 0.18, "g-solid")}
+        </g>
+      );
+    case "HieraBlock":
+      // A window, and the smaller set of questions that read it.
+      return Number(params.window) > 0
+        ? <g><path className="g-line" d={`M${at(0.5, 0)} V${y + h} M${at(0, 0.5)} H${x + w}`} />{box(0.06, 0.06, 0.38, 0.38)}{params.shrink ? box(0.18, 0.18, 0.14, 0.14, "g-solid") : range(4).map((i) => <g key={i}>{box(0.1 + (i % 2) * 0.17, 0.1 + Math.floor(i / 2) * 0.17, 0.13, 0.13, "g-solid")}</g>)}</g>
+        : <g>{box(0.06, 0.06, 0.88, 0.88)}{box(0.36, 0.36, 0.28, 0.28, "g-solid")}</g>;
+    case "TiledPosition":
+      return <g>{range(4).map((i) => <g key={i}>{box(0.06 + (i % 2) * 0.46, 0.06 + Math.floor(i / 2) * 0.46, 0.42, 0.42, "g-line")}{box(0.1 + (i % 2) * 0.46, 0.1 + Math.floor(i / 2) * 0.46, 0.12, 0.12, "g-solid")}</g>)}</g>;
+    case "SpaceToChannelDown":
+      return <g>{range(4).map((i) => box(0.08 + (i % 2) * 0.44, 0.08 + Math.floor(i / 2) * 0.44, 0.4, 0.4, i === 0 ? "g-solid" : "g-line"))}<path className="g-line g-thick" d={`M${at(0.88, 0.88)} L${at(0.4, 0.4)}`} /></g>;
+    case "ChannelToSpaceUp":
+      return <g>{box(0.08, 0.08, 0.3, 0.3, "g-solid")}{box(0.08, 0.08, 0.84, 0.84, "g-line")}<path className="g-line g-thick" d={`M${at(0.38, 0.38)} L${at(0.86, 0.86)}`} /></g>;
+    case "MapEncoder":
+      return <g>{range(9).map((i) => <circle key={i} className={i === 4 ? "g-solid" : "g-hollow"} cx={x + w * (0.2 + (i % 3) * 0.3)} cy={y + h * (0.2 + Math.floor(i / 3) * 0.3)} r={w * (i === 4 ? 0.08 : 0.045)} />)}<path className="g-line" d={`M${at(0.2, 0.2)} L${at(0.8, 0.8)} M${at(0.8, 0.2)} L${at(0.2, 0.8)}`} /></g>;
+    case "RepCSPBlock":
+      return <g>{box(0.1, 0.18, 0.36, 0.36)}{box(0.24, 0.68, 0.1, 0.1, "g-solid")}<path className="g-line" d={`M${at(0.5, 0.36)} L${at(0.66, 0.5)} L${at(0.5, 0.73)}`} />{box(0.68, 0.38, 0.24, 0.24, "g-solid")}</g>;
+    case "CSPNeXtBlock":
+      return <g>{box(0.08, 0.14, 0.6, 0.6)}{box(0.3, 0.36, 0.16, 0.16, "g-solid")}<path className="g-line" d={`M${at(0.84, 0.12)} V${y + h * 0.88}`} /></g>;
+    case "HypergraphBlock":
+      return (
+        <g>
+          <ellipse className="g-line" cx={x + w * 0.38} cy={y + h * 0.36} rx={w * 0.31} ry={h * 0.25} />
+          <ellipse className="g-line" cx={x + w * 0.6} cy={y + h * 0.62} rx={w * 0.31} ry={h * 0.27} />
+          {[[0.2, 0.34], [0.36, 0.22], [0.5, 0.48], [0.76, 0.56], [0.6, 0.78]].map(([u, v]) => <circle key={`${u}`} className="g-solid" cx={x + w * u} cy={y + h * v} r={w * 0.045} />)}
+        </g>
+      );
     case "AreaAttention": {
       const strips = Math.min(6, Math.max(1, Number(params.areas)));
       return (
@@ -591,6 +635,17 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
     case "SpatialShiftBlock":
     case "RecursiveGateBlock":
     case "ImpalaStage":
+    case "FourierOperator":
+    case "SliceAttention":
+    case "VisionGraphBlock":
+    case "HieraBlock":
+    case "TiledPosition":
+    case "SpaceToChannelDown":
+    case "ChannelToSpaceUp":
+    case "MapEncoder":
+    case "RepCSPBlock":
+    case "CSPNeXtBlock":
+    case "HypergraphBlock":
     case "AreaAttention":
     case "SwinBlock":
     case "PatchMerge":
@@ -1483,6 +1538,131 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
           {[4, -10, -20, -24, -20, -30].map((v, i) => <circle key={i} className="g-solid" cx={CX - 35 + i * 14} cy={CY + v} r={3.5} />)}
         </g>
       );
+    case "ProbePool":
+      // One question looks at every patch, at some more than at others.
+      return (
+        <g>
+          {range(5).map((i) => (
+            <g key={i}>
+              <path className={i === 1 || i === 2 ? "g-line g-thick" : "g-line"} d={`M${CX - 40 + i * 20} ${CY - 18} L${CX} ${CY + 18}`} />
+              <rect className={i === 1 || i === 2 ? "g-solid" : "g-hollow"} x={CX - 47 + i * 20} y={CY - 32} width={14} height={14} rx={2} />
+            </g>
+          ))}
+          <circle className="g-solid" cx={CX} cy={CY + 24} r={8} />
+        </g>
+      );
+    case "QueryPool":
+      // Many patches on the left, a few summaries on the right.
+      return (
+        <g>
+          {range(9).map((i) => <rect key={i} className="g-hollow" x={CX - 46 + (i % 3) * 14} y={CY - 20 + Math.floor(i / 3) * 14} width={11} height={11} rx={2} />)}
+          {range(3).map((q) => <path key={q} className="g-line g-thick" d={`M${CX - 2} ${CY} L${CX + 24} ${CY - 22 + q * 22}`} />)}
+          {range(3).map((q) => <circle key={q} className="g-solid" cx={CX + 32} cy={CY - 22 + q * 22} r={7} />)}
+        </g>
+      );
+    case "QueryFormer":
+      // Three queries talk to each other and collect from many patches.
+      return (
+        <g>
+          {range(18).map((i) => <path key={i} className="g-line" opacity={Math.floor((i % 6) / 2) === Math.floor(i / 6) ? 1 : 0.25} d={`M${CX - 45 + (i % 6) * 18} ${CY - 20} L${CX - 30 + Math.floor(i / 6) * 30} ${CY + 14}`} />)}
+          {range(6).map((i) => <rect key={i} className="g-hollow" x={CX - 51 + i * 18} y={CY - 32} width={12} height={12} rx={2} />)}
+          <path className="g-line g-thick" d={`M${CX - 30} ${CY + 22} h60`} />
+          {range(3).map((q) => <circle key={q} className="g-solid" cx={CX - 30 + q * 30} cy={CY + 22} r={8} />)}
+        </g>
+      );
+    case "ClosestMatch":
+      // Every patch on the left picks one word on the right.
+      return (
+        <g>
+          {[1, 0, 3, 1].map((pick, i) => <path key={i} className="g-line g-thick" d={`M${CX - 24} ${CY - 27 + i * 18} L${CX + 14} ${CY - 27 + pick * 18}`} />)}
+          {range(4).map((i) => <rect key={i} className="g-hollow" x={CX - 38} y={CY - 34 + i * 18} width={14} height={14} rx={2} />)}
+          {range(4).map((i) => <rect key={i} className={i === 2 ? "g-hollow" : "g-solid"} x={CX + 16} y={CY - 32 + i * 18} width={26} height={10} rx={3} />)}
+        </g>
+      );
+    case "PicturePoints":
+      // The outline of a 2, as loose points.
+      return <g>{[[-22, -24], [-12, -34], [2, -37], [16, -32], [22, -20], [18, -7], [8, 4], [-4, 15], [-16, 26], [-24, 36], [-9, 36], [6, 36], [22, 36]].map(([x, y]) => <circle key={`${x}-${y}`} className="g-solid" cx={CX + x} cy={CY + y} r={4} />)}</g>;
+    case "InducedSetAttention":
+      // Points on both sides, three go-betweens in the middle.
+      return (
+        <g>
+          {range(15).map((i) => <path key={i} className="g-wire" d={`M${CX - 42} ${CY - 36 + Math.floor(i / 3) * 18} L${CX} ${CY - 22 + (i % 3) * 22} L${CX + 42} ${CY - 36 + Math.floor(i / 3) * 18}`} fill="none" />)}
+          {range(10).map((i) => <circle key={i} className="g-hollow" cx={CX + (i < 5 ? -42 : 42)} cy={CY - 36 + (i % 5) * 18} r={5} />)}
+          {range(3).map((i) => <rect key={i} className="g-solid" x={CX - 7} y={CY - 29 + i * 22} width={14} height={14} rx={2.5} />)}
+        </g>
+      );
+    case "AttentionSetPool":
+      // One question reads a cloud of points.
+      return (
+        <g>
+          {[[-44, -26], [-30, 6], [-46, 30], [-18, -34], [-14, 28]].map(([x, y]) => (
+            <g key={y}>
+              <path className="g-line" d={`M${CX + x} ${CY + y} L${CX + 30} ${CY}`} />
+              <circle className="g-hollow" cx={CX + x} cy={CY + y} r={5} />
+            </g>
+          ))}
+          <rect className="g-solid" x={CX + 24} y={CY - 18} width={14} height={36} rx={3} />
+        </g>
+      );
+    case "SelfTaughtTransformer":
+      // Two cutouts of one picture should lead to the same answer.
+      return (
+        <g>
+          <rect className="g-sheet" x={CX - 46} y={CY - 30} width={34} height={34} rx={3} />
+          <rect className="g-hollow" x={CX - 38} y={CY + 14} width={18} height={18} rx={3} />
+          <path className="g-line" d={`M${CX - 10} ${CY - 13} L${CX + 20} ${CY - 2} M${CX - 18} ${CY + 23} L${CX + 20} ${CY + 6}`} />
+          <circle className="g-solid" cx={CX + 32} cy={CY + 2} r={10} />
+        </g>
+      );
+    case "EvaTransformer":
+      // Tiles with a hidden one to fill in, and a dial that turns.
+      return (
+        <g>
+          {range(9).map((i) => <rect key={i} className={i === 4 ? "g-solid" : "g-sheet"} x={CX - 46 + (i % 3) * 16} y={CY - 23 + Math.floor(i / 3) * 16} width={13} height={13} rx={2} />)}
+          <circle className="g-hollow" cx={CX + 29} cy={CY} r={16} />
+          <path className="g-line g-thick" d={`M${CX + 29} ${CY} L${CX + 39} ${CY - 9}`} />
+        </g>
+      );
+    case "ParallelStream":
+      // One way in, two parts side by side, one way out.
+      return (
+        <g>
+          <path className="g-line g-thick" d={`M${CX - 48} ${CY} H${CX - 36} M${CX + 36} ${CY} H${CX + 48} m-5 -4 l5 4 l-5 4`} />
+          <rect className="g-sheet" x={CX - 36} y={CY - 26} width={10} height={52} rx={2} />
+          <rect className="g-sheet" x={CX + 26} y={CY - 26} width={10} height={52} rx={2} />
+          <rect className="g-solid" x={CX - 18} y={CY - 24} width={36} height={20} rx={4} />
+          <rect className="g-hollow" x={CX - 18} y={CY + 4} width={36} height={20} rx={4} />
+        </g>
+      );
+    case "SanaBlock":
+      // All tiles write to one small table and read from it.
+      return (
+        <g>
+          {range(4).map((i) => (
+            <g key={i}>
+              <rect className="g-sheet" x={CX - 46} y={CY - 31 + i * 16} width={13} height={13} rx={2} />
+              <rect className="g-sheet" x={CX + 33} y={CY - 31 + i * 16} width={13} height={13} rx={2} />
+              <path className="g-line" d={`M${CX - 32} ${CY - 24.5 + i * 16} L${CX - 11} ${CY} M${CX + 11} ${CY} L${CX + 32} ${CY - 24.5 + i * 16}`} />
+            </g>
+          ))}
+          <rect className="g-solid" x={CX - 11} y={CY - 11} width={22} height={22} rx={3} />
+        </g>
+      );
+    case "TiTokEncoder":
+    case "TiTokDecoder": {
+      // A grid of tiles on one side, a short list of codes on the other.
+      const packs = type === "TiTokEncoder";
+      const [tiles, codes] = packs ? [CX - 48, CX + 34] : [CX + 2, CX - 46];
+      return (
+        <g>
+          {range(9).map((i) => <rect key={i} className={packs ? "g-sheet" : "g-hollow"} x={tiles + (i % 3) * 16} y={CY - 23 + Math.floor(i / 3) * 16} width={13} height={13} rx={2} />)}
+          <path className="g-line g-thick" d={`M${packs ? CX + 6 : CX - 26} ${CY} h20 m-5 -4 l5 4 l-5 4`} />
+          {range(4).map((i) => <rect key={i} className="g-solid" x={codes} y={CY - 23 + i * 12} width={12} height={9} rx={2} />)}
+        </g>
+      );
+    }
+    case "GatedTunnel":
+      return <g><path className="g-line g-thick" d={`M${CX - 44} ${CY - 14} H${CX + 44} M${CX - 44} ${CY + 24} H${CX - 12} M${CX + 12} ${CY + 24} C${CX + 28} ${CY + 24} ${CX + 24} ${CY - 14} ${CX + 36} ${CY - 14}`} /><circle className="g-solid" cx={CX} cy={CY + 24} r={11} /></g>;
     case "SpaceTimeTransformer":
       // Three frames. One is read whole, and one spot is followed back in time.
       return (

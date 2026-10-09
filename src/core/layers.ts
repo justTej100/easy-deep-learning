@@ -50,6 +50,11 @@ import { FORECAST_DEFS } from "./forecast";
 import { VALUES_DEFS } from "./values";
 import { POLICIES_DEFS } from "./policies";
 import { ROBOTS_DEFS } from "./robots";
+import { TOGETHER_DEFS } from "./together";
+import { SCIENCE_DEFS } from "./science";
+import { SEERS_DEFS } from "./seers";
+import { IMAGEGEN_DEFS } from "./imagegen";
+import { REALTIME_DEFS } from "./realtime";
 import { WORLDS_DEFS } from "./worlds";
 import { VLAS_DEFS } from "./vlas";
 import { FOUNDATION_DEFS } from "./foundation";
@@ -1069,6 +1074,11 @@ const DEFS: LayerDef[] = [
   ...VALUES_DEFS,
   ...POLICIES_DEFS,
   ...ROBOTS_DEFS,
+  ...TOGETHER_DEFS,
+  ...SCIENCE_DEFS,
+  ...SEERS_DEFS,
+  ...IMAGEGEN_DEFS,
+  ...REALTIME_DEFS,
   ...WORLDS_DEFS,
   ...VLAS_DEFS,
   ...FOUNDATION_DEFS,

@@ -472,6 +472,91 @@ const INSIDE: Partial<Record<LayerType, Lane | ((p: Params, same: boolean) => La
     ...optional(Number(p.layers) > 1, `Repeat, ${p.layers} layers`),
     "Normalize",
   ],
+  ProbePool: ["One learned question looks at every step", plus("Normalize > Dense, 4× wider > GELU > Dense, back to size")],
+  QueryPool: (p) => [`${p.queries} learned quer${Number(p.queries) === 1 ? "y" : "ies"} > Normalize queries and input > Each query looks at every step > Dense`],
+  QueryFormer: (p) => [
+    `Start with ${p.queries} learned queries > Normalize`,
+    plus("Queries look at each other"),
+    "Normalize",
+    plus("Queries look at the input, in every other layer"),
+    "Normalize",
+    plus("Dense, 4× wider > GELU > Dense, back to size"),
+    "Normalize",
+    ...optional(Number(p.layers) > 1, `Repeat ${p.layers} times`),
+  ],
+  ClosestMatch: (p) => [
+    split("Compare every piece with every letter", "Data > Scale each piece to length 1", "Captions > Scale each letter to length 1"),
+    p.keep === "best" ? "Keep only the best pair" : "Keep the best letter for each piece > Average over the pieces",
+    "Multiply by a learned sharpness",
+  ],
+  FourierOperator: (p) => [split("Add", `Take apart into waves > Keep the ${p.modes} slowest each way > Mix the channels of each wave > Put the maps back together`, "1×1 filters"), "GELU"],
+  SliceAttention: (p) => [
+    plus(`Normalize > 3×3 filters > Sort every spot into ${p.slices} group${p.slices === 1 ? "" : "s"} > Average each group > Every group looks at every group > Hand back to the spots > Dense`),
+    plus(`Normalize > Dense, ${p.ratio}× wider > GELU > Dense, back to size`),
+  ],
+  VisionGraphBlock: (p) => [
+    plus("1×1 filters > Batch norm", split("Stack", "", `Find the ${p.neighbors} most similar spot${p.neighbors === 1 ? "" : "s"}${Number(p.gap) > 1 ? `, taking one in ${p.gap}` : ""} > Keep the largest difference per channel`), "1×1 filters, in 4 groups > Batch norm > GELU > 1×1 filters > Batch norm"),
+    plus(`1×1 filters, ${p.ratio}× wider > Batch norm > GELU > 1×1 filters > Batch norm`),
+  ],
+  PicturePoints: (p) => [`Find the ${p.points} brightest pixel${p.points === 1 ? "" : "s"}`, split("Stack", "Place: across and down", "Color")],
+  InducedSetAttention: (p) => [split("Every point reads the notes", `${p.inducing} learned vector${p.inducing === 1 ? "" : "s"} read${p.inducing === 1 ? "s" : ""} all points > Add and normalize > Dense, ReLU > Add and normalize`, ""), "Add and normalize > Dense, ReLU > Add and normalize"],
+  AttentionSetPool: (p) => [split("Questions read the points", `${p.seeds} learned question${p.seeds === 1 ? "" : "s"}`, ""), "Add and normalize > Dense, ReLU > Add and normalize"],
+  SelfTaughtTransformer: (p) => [
+    ...optional(Number(p.spare) > 0, `Add ${p.spare} spare tile${p.spare === 1 ? "" : "s"}`),
+    plus(`Normalize > Make questions, keys and values${p.rotary ? " > Turn questions and keys by row and column" : ""} > Every tile looks at every tile > Volume dial per channel`),
+    plus(`Normalize > ${p.style === "gelu" ? `Dense, ${p.inner} wide > GELU > Dense, back to size` : `Gated dense, ${p.inner} wide`} > Volume dial per channel`),
+    ...optional(Number(p.layers) > 1, `Repeat ${p.layers} times`),
+  ],
+  EvaTransformer: (p) => [
+    plus("Normalize > Make questions, keys and values > Turn questions and keys by row and column > Every tile looks at every tile"),
+    plus("Normalize", split("Multiply", `Dense, ${p.inner} wide > SiLU`, `Dense, ${p.inner} wide`), ...optional(p.level, "Normalize again"), "Dense, back to size"),
+    ...optional(Number(p.layers) > 1, `Repeat ${p.layers} times`),
+  ],
+  HieraBlock: (p) => {
+    const where = Number(p.window) > 0 ? `Cut into ${p.window}×${p.window} windows` : "Take the whole picture";
+    return [split("Add", ["Normalize", where, split("Compare, then add up the values", p.shrink ? "Questions > Keep the strongest of every 2×2" : "Questions", "Keys and values")], p.shrink ? "Dense, if the filters change > Keep the strongest of every 2×2" : ""), DENSE_PART];
+  },
+  TiledPosition: (p) => [split("Add", "", `Coarse ${p.coarse}×${p.coarse} map > Stretch it over the picture`, `Small ${p.window}×${p.window} map > Repeat it in every window`)],
+  ParallelStream: (p) => [
+    plus("Normalize > One dense table for everything", split("Stack", "Normalize questions and keys > Turn them by row and column > Every tile looks at every tile", `GELU, ${p.inner} wide`), "One dense table back to size"),
+    ...optional(Number(p.layers) > 1, `Repeat ${p.layers} times`),
+  ],
+  SanaBlock: (p) => [
+    plus("Normalize > Make questions, keys and values > ReLU on questions and keys > Sum up the whole picture in one small table > Every tile reads that table > Dense"),
+    plus(`Normalize > Dense, ${2 * Number(p.inner)} wide > SiLU > One 3×3 filter per channel`, split("Multiply", "First half", "Second half > SiLU"), "Dense, back to size"),
+    ...optional(Number(p.layers) > 1, `Repeat ${p.layers} times`),
+  ],
+  SpaceToChannelDown: (p) => [split("Add", `3×3 filters, few channels > Move ${p.factor}×${p.factor} pixels into channels`, `Move ${p.factor}×${p.factor} pixels into channels > Average groups of channels`)],
+  ChannelToSpaceUp: (p) => [split("Add", "3×3 filters, many channels", "Copy the channels"), `Lay the channels out as ${p.factor}×${p.factor} pixels`],
+  TiTokEncoder: (p) => [
+    `Add ${p.tokens} learned vector${p.tokens === 1 ? "" : "s"} > Normalize`,
+    plus("Normalize > Everything looks at everything"),
+    plus(`Normalize > Dense, ${p.inner} wide > GELU > Dense, back to size`),
+    ...optional(Number(p.layers) > 1, `Repeat ${p.layers} times`),
+    `Drop the tiles > Normalize > Dense, to ${p.size} number${p.size === 1 ? "" : "s"} > Swap for the closest of ${p.codes} codes`,
+  ],
+  TiTokDecoder: (p) => [
+    split("Join", `${p.tiles} empty tile${p.tiles === 1 ? "" : "s"} that know${p.tiles === 1 ? "s" : ""} only the place`, "Codes > Dense, wider > Add the place in the list"),
+    "Normalize",
+    plus("Normalize > Everything looks at everything"),
+    plus(`Normalize > Dense, ${p.inner} wide > GELU > Dense, back to size`),
+    ...optional(Number(p.layers) > 1, `Repeat ${p.layers} times`),
+    "Drop the codes > Normalize",
+  ],
+  MapEncoder: [split("Add", "Add row and column to questions and keys > Every spot looks at every spot", ""), "Normalize", split("Add", "Dense, wider > GELU > Dense, back to size", ""), "Normalize"],
+  RepCSPBlock: (p) => [
+    split("Add", ["1×1 filters", split("Add", "3×3 filters", "1×1 filters"), "SiLU", ...optional(Number(p.depth) > 1, `Repeat ${p.depth} times`)], "1×1 filters"),
+    ...optional(p.narrow, "1×1 filters, back to full width"),
+  ],
+  CSPNeXtBlock: (p) => {
+    const round = "3×3 filters > One 5×5 filter per channel > 1×1 filters";
+    return [split("Stack", ["1×1 filters, half the channels", ...(p.skip ? [plus(round)] : [round]), ...optional(Number(p.depth) > 1, `Repeat ${p.depth} times`)], "1×1 filters, half the channels"), "Turn channels up or down > 1×1 filters"];
+  },
+  HypergraphBlock: (p) => {
+    const groups = `Sort spots into ${p.edges} group${Number(p.edges) === 1 ? "" : "s"} > Sum up each group > Tell every spot`;
+    return ["1×1 filters > Split the channels in three", split("Stack", "", [plus(groups)], [plus(groups)], ["Small filters, one per channel", ...optional(Number(p.depth) > 1, `Keep adding, ${p.depth} rounds`)]), "1×1 filters"];
+  },
+  GatedTunnel: [split("Add", "", "Second branch > Volume dial")],
   SpaceTimeTransformer: (p) => [
     `Split the steps into ${p.frames} frame${Number(p.frames) === 1 ? "" : "s"}`,
     plus("Normalize > Make questions, keys and values", ...optional(p.level, "Even out questions and keys"), "Look at every tile of the same frame"),
