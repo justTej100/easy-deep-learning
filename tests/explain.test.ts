@@ -32,6 +32,7 @@ describe("explanations", () => {
 const PLAIN: string[] = [
   "RunningNorm",
   "UpConv1d",
+  "DynamicTanh",
 ];
 
 describe("drawings of what is inside", () => {

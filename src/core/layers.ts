@@ -57,6 +57,9 @@ import { IMAGEGEN_DEFS } from "./imagegen";
 import { REALTIME_DEFS } from "./realtime";
 import { WORLDS_DEFS } from "./worlds";
 import { VLAS_DEFS } from "./vlas";
+import { EFFICIENT_DEFS } from "./efficient";
+import { BYTELMS_DEFS } from "./bytelms";
+import { LOOPING_DEFS } from "./looping";
 import { FOUNDATION_DEFS } from "./foundation";
 import { BACKBONES_DEFS } from "./backbones";
 import { PICTURES_DEFS } from "./pictures";
@@ -1081,6 +1084,9 @@ const DEFS: LayerDef[] = [
   ...REALTIME_DEFS,
   ...WORLDS_DEFS,
   ...VLAS_DEFS,
+  ...EFFICIENT_DEFS,
+  ...BYTELMS_DEFS,
+  ...LOOPING_DEFS,
   ...FOUNDATION_DEFS,
 ];
 

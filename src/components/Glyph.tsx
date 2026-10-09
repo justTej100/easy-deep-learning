@@ -1706,6 +1706,136 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
           <path className="g-line g-thick" d={`M${CX + 46} ${CY - 26} v52`} />
         </g>
       );
+    case "MixtureOfBlocks":
+      // Four blocks of the past; the question opens two of them and its own.
+      return (
+        <g>
+          {range(4).map((b) => <rect key={b} className={b === 0 || b === 2 ? "g-hollow" : "g-sheet"} x={CX - 54 + b * 28} y={CY - 2} width={24} height={26} rx={4} />)}
+          {range(8).map((i) => <rect key={i} className={[2, 3, 6, 7].includes(i) ? "g-solid" : "g-hollow"} x={CX - 50 + Math.floor(i / 2) * 28 + (i % 2) * 9} y={CY + 4} width={7} height={14} rx={1.5} />)}
+          <circle className="g-solid" cx={CX + 42} cy={CY - 28} r={5} />
+          <path className="g-line g-thick" d={`M${CX + 42} ${CY - 20} V${CY - 6} M${CX + 34} ${CY - 28} C${CX} ${CY - 30} ${CX - 14} ${CY - 22} ${CX - 14} ${CY - 6}`} />
+        </g>
+      );
+    case "TensorProductAttention":
+      // One column times one row gives the whole table.
+      return (
+        <g>
+          {range(4).map((r) => <rect key={r} className="g-solid" x={CX - 46} y={CY - 16 + r * 12} width={9} height={9} rx={1.5} />)}
+          {range(6).map((c) => <rect key={c} className="g-solid" x={CX - 26 + c * 12} y={CY - 34} width={9} height={9} rx={1.5} />)}
+          {range(24).map((i) => <rect key={i} className="g-hollow" x={CX - 26 + (i % 6) * 12} y={CY - 16 + Math.floor(i / 6) * 12} width={9} height={9} rx={1.5} />)}
+        </g>
+      );
+    case "ForgettingAttention":
+      // Older steps shrink, and drop at once where a gate closes.
+      return (
+        <g>
+          {[5, 7, 9, 22, 27, 32, 38].map((h, i) => <rect key={i} className={i > 2 ? "g-solid" : "g-hollow"} x={CX - 50 + i * 14.5} y={CY + 20 - h} width={10} height={h} rx={2} />)}
+          <path className="g-line g-thick" d={`M${CX - 9} ${CY - 26} V${CY + 26}`} />
+        </g>
+      );
+    case "PowerRetention":
+      // A square: the match times itself.
+      return (
+        <g>
+          <path className="g-line" d={`M${CX - 46} ${CY + 26} H${CX + 46} M${CX} ${CY + 26} V${CY - 32}`} />
+          <path className="g-line g-thick" d={`M${CX - 38} ${CY - 28} Q${CX} ${CY + 80} ${CX + 38} ${CY - 28}`} />
+          {[-28, 28].map((x) => <circle key={x} className="g-solid" cx={CX + x} cy={CY + 1} r={4.5} />)}
+        </g>
+      );
+    case "LetterPatches":
+    case "PatchesToLetters": {
+      // Four letters above, one patch below, or the other way round.
+      const down = type === "LetterPatches";
+      const [thin, wide] = down ? [CY - 32, CY + 16] : [CY + 18, CY - 34];
+      return (
+        <g>
+          {range(8).map((i) => <rect key={i} className="g-hollow" x={CX - 52 + i * 13 + (i > 3 ? 3 : 0)} y={thin} width={10} height={14} rx={2} />)}
+          {range(2).map((i) => <rect key={i} className="g-solid" x={CX - 52 + i * 55} y={wide} width={49} height={18} rx={3} />)}
+          {range(2).map((i) => <path key={i} className="g-line g-thick" d={`M${CX - 27.5 + i * 55} ${CY - 11} v20 m-4 -4 l4 4 l4 -4`} />)}
+        </g>
+      );
+    }
+    case "PatchLocalAttention":
+      // Arcs that stay inside their own patch.
+      return (
+        <g>
+          {range(2).map((i) => (
+            <g key={i} transform={`translate(${CX - 52 + i * 55} ${CY})`}>
+              <rect className="g-sheet" x={-2} y={-4} width={53} height={24} rx={3} />
+              {range(4).map((j) => <rect key={j} className={j === 3 ? "g-solid" : "g-hollow"} x={1 + j * 12.5} y={1} width={9.5} height={14} rx={2} />)}
+              {range(3).map((j) => <path key={j} className="g-line" d={`M43 -7 Q${24.5 + j * 6} ${-34 + j * 7} ${6 + j * 12.5} -7`} />)}
+            </g>
+          ))}
+        </g>
+      );
+    case "LetterGrams":
+      // Longer and longer groups that end at the same letter.
+      return (
+        <g>
+          {range(6).map((i) => <rect key={i} className={i === 5 ? "g-solid" : "g-hollow"} x={CX - 41 + i * 14} y={CY - 32} width={11} height={16} rx={2} />)}
+          {range(3).map((i) => <rect key={i} className="g-sheet" x={CX + 1 - i * 14} y={CY - 6 + i * 13} width={39 + i * 14} height={8} rx={2} />)}
+        </g>
+      );
+    case "WordPatches":
+    case "WordsToLetters": {
+      // Words of different lengths, joined to one block each.
+      const up = type === "WordsToLetters";
+      const [small, big] = up ? [CY + 18, CY - 34] : [CY - 32, CY + 16];
+      return (
+        <g>
+          {[[0, 2], [2, 4], [6, 1]].map(([from, count]) => (
+            <g key={from}>
+              {range(count).map((j) => <rect key={j} className="g-hollow" x={CX - 52 + (from + j) * 13 + (from ? 6 : 0) + (from > 2 ? 6 : 0)} y={small} width={10} height={14} rx={2} />)}
+              <rect className="g-solid" x={CX - 52 + [0, 34, 68][[0, 2, 6].indexOf(from)] + 3} y={big} width={28} height={18} rx={3} />
+              {range(count).map((j) => <path key={j} className="g-line" d={`M${CX - 47 + (from + j) * 13 + (from ? 6 : 0) + (from > 2 ? 6 : 0)} ${up ? small - 3 : small + 17} L${CX - 35 + [0, 34, 68][[0, 2, 6].indexOf(from)]} ${up ? big + 21 : big - 3}`} />)}
+            </g>
+          ))}
+        </g>
+      );
+    }
+    case "DynamicChunks":
+      // Dashed cuts at uneven places; the first letter of each chunk counts.
+      return (
+        <g>
+          {range(8).map((i) => <rect key={i} className={[0, 3, 5].includes(i) ? "g-solid" : "g-hollow"} x={CX - 51 + i * 13} y={CY - 8} width={10} height={16} rx={2} />)}
+          {[3, 5].map((i) => <path key={i} className="g-line g-thick" strokeDasharray="4 3" d={`M${CX - 52.5 + i * 13} ${CY - 34} v68`} />)}
+        </g>
+      );
+    case "DynamicTanh":
+      return <path className="g-line g-thick" d={`M${CX - 44} ${CY + 24} C${CX - 6} ${CY + 24} ${CX + 6} ${CY - 24} ${CX + 44} ${CY - 24}`} />;
+    case "TanhTransformer":
+      // Two sheets, each with a curve where the norm was.
+      return (
+        <g>
+          {[-28, 6].map((y) => (
+            <g key={y}>
+              <rect className="g-sheet" x={CX - 40} y={CY + y} width={80} height={24} rx={4} />
+              <path className="g-line g-thick" d={`M${CX - 30} ${CY + y + 18} C${CX - 4} ${CY + y + 18} ${CX + 4} ${CY + y + 6} ${CX + 30} ${CY + y + 6}`} />
+            </g>
+          ))}
+        </g>
+      );
+    case "MixtureOfRecursions": {
+      // Every step climbs as many rounds as it was given.
+      const most = Math.min(5, Number(params.rounds));
+      return (
+        <g>
+          {range(6).map((i) => range(most).map((r) => <rect key={`${i}-${r}`} className={r <= (i * 2 + 1) % most ? "g-solid" : "g-hollow"} x={CX - 47 + i * 16} y={CY + 24 - r * 15} width={12} height={11} rx={2} />))}
+        </g>
+      );
+    }
+    case "ThoughtMachine":
+      // Neurons with a pulse of their own.
+      return (
+        <g>
+          {range(4).map((i) => (
+            <g key={i}>
+              <circle className={i % 2 ? "g-dot" : "g-solid"} cx={CX - 42} cy={CY - 30 + i * 20} r={5} />
+              <path className="g-line" d={`M${CX - 32} ${CY - 30 + i * 20} h${i % 2 ? 26 : 12} l5 -9 l6 14 l4 -5 h${i % 2 ? 37 : 51}`} />
+            </g>
+          ))}
+        </g>
+      );
     case "SeriesPatches":
       // A curve, cut into pieces that each become a column.
       return (

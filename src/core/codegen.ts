@@ -33,6 +33,9 @@ import { IMAGEGEN_KERAS, IMAGEGEN_TORCH } from "./imagegenCode";
 import { REALTIME_KERAS, REALTIME_TORCH } from "./realtimeCode";
 import { WORLDS_KERAS, WORLDS_TORCH } from "./worldsCode";
 import { VLAS_KERAS, VLAS_TORCH } from "./vlasCode";
+import { EFFICIENT_KERAS, EFFICIENT_TORCH } from "./efficientCode";
+import { BYTELMS_KERAS, BYTELMS_TORCH } from "./bytelmsCode";
+import { LOOPING_KERAS, LOOPING_TORCH } from "./loopingCode";
 import { FOUNDATION_KERAS, FOUNDATION_TORCH } from "./foundationCode";
 import { BACKBONES_KERAS, BACKBONES_TORCH } from "./backbonesCode";
 import { PICTURES_KERAS, PICTURES_TORCH } from "./picturesCode";
@@ -359,6 +362,9 @@ const TORCH_HELPERS: Record<string, string> = {
   ...REALTIME_TORCH,
   ...WORLDS_TORCH,
   ...VLAS_TORCH,
+  ...EFFICIENT_TORCH,
+  ...BYTELMS_TORCH,
+  ...LOOPING_TORCH,
   ...FOUNDATION_TORCH,
   ...LLM_TORCH,
   conv_block: `
@@ -550,6 +556,9 @@ const KERAS_HELPERS: Record<string, string> = {
   ...REALTIME_KERAS,
   ...WORLDS_KERAS,
   ...VLAS_KERAS,
+  ...EFFICIENT_KERAS,
+  ...BYTELMS_KERAS,
+  ...LOOPING_KERAS,
   ...FOUNDATION_KERAS,
   ...LLM_KERAS,
   positions: `

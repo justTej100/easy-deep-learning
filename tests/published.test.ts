@@ -624,6 +624,10 @@ describe("published weight counts", () => {
     const unread = 2 * 2048 ** 2 + 2048 + 3 * 2048 * 16_384; // what we leave out of its last layer, because only words need it
     expect(Math.round((pair - (gemma - unread)) / 1e6)).toBe(312); // "about 300M" for the action expert
   });
+  it("Tensor Product Attention, 7.7 million at width 2048", () => {
+    // The paper counts the layer without its norm, with 16 pieces per question and one each for keys and values.
+    expect((big(2048, "TensorProductAttention", { heads: 32, ask: 16, keep: 1 }) - 2048) / 1e6).toBeCloseTo(7.7, 1);
+  });
   /** Weights of a layer at its original size, beyond what the sliders reach. */
   const series = (type: LayerType, shape: number[], params: Params) => LAYERS[type].params([{ shape }], { ...LAYERS[type].defaults, ...params }, netContext(resolveData({ id: "waves" })));
   it("TimesFM 2.5", () => {
