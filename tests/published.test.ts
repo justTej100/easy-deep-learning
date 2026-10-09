@@ -543,6 +543,33 @@ describe("published weight counts", () => {
     expect(total - (2 * 48 + 1) * 192 - (192 * 4 + 4)).toBe(3 * one - 2 * 192);
   });
   it("DLinear, 96 steps in and 720 out", () => expect(LAYERS.SplitLinear.params([{ shape: [96, 7] }], { ...LAYERS.SplitLinear.defaults, horizon: 720 }, netContext(resolveData({ id: "waves" })))).toBe(139_680));
+  it("AlphaGo Zero, 40 blocks", () => {
+    // Counted from the paper: 17 planes in, 39 residual blocks, a part that picks moves and one that guesses who wins.
+    const tower = 17 * 256 * 9 + 512 + 39 * LAYERS.ResidualBlock.params([{ shape: [256, 19, 19] }], { ...LAYERS.ResidualBlock.defaults, filters: 256, stride: 1 }, netContext(resolveData({ id: "digits" })));
+    const heads = 512 + 4 + 722 * 362 + 362 + 256 + 2 + 361 * 256 + 256 + 257;
+    expect((tower + heads) / 1e6).toBeCloseTo(46.4, 1);
+  });
+  it("the gates of GTrXL", () => {
+    // The paper lists 66.4 million weights with gates and 28.6 million without.
+    const size = { heads: 8, size: 64, inner: 1024 };
+    expect((12 * (big(512, "GatedTransformerXL", size) - big(512, "GatedTransformerXL", { ...size, gate: false }))) / 1e6).toBeCloseTo(66.4 - 28.6, 1);
+  });
+  it("DINO-WM predictor", () => {
+    // 384 features from DINOv2 and 10 for the move. The paper says 19 million.
+    const layers = (count: number) => weights(`patches 16 394 > framepredictor ${count} 16 64 2048 1 > globalavg`);
+    expect(Math.round((6 * (layers(2) - layers(1))) / 1e6)).toBe(19);
+  });
+  it("V-JEPA 2 ViT-L", () => {
+    // The paper rounds it to 300 million.
+    const layers = (count: number) => weights(`patches 16 1024 > videorotary ${count} 16 4096 1 14 > layernorm > globalavg`);
+    expect((layers(1) + 23 * (layers(2) - layers(1))) / 1e8).toBeCloseTo(3.04, 2);
+  });
+  it("the two experts of pi0", () => {
+    const pair = LAYERS.TwoExperts.params([{ shape: [256, 2048] }], { moves: 50, small: 1024, heads: 8, inner: 16_384, smallInner: 4096, layers: 18 }, netContext(resolveData({ id: "cifar10" })));
+    const gemma = 2_506_172_416 - 256_000 * 2048 - 2048; // Gemma 2B without its word list and last norm
+    const unread = 2 * 2048 ** 2 + 2048 + 3 * 2048 * 16_384; // what we leave out of its last layer, because only words need it
+    expect(Math.round((pair - (gemma - unread)) / 1e6)).toBe(312); // "about 300M" for the action expert
+  });
   /** Weights of a layer at its original size, beyond what the sliders reach. */
   const series = (type: LayerType, shape: number[], params: Params) => LAYERS[type].params([{ shape }], { ...LAYERS[type].defaults, ...params }, netContext(resolveData({ id: "waves" })));
   it("TimesFM 2.5", () => {

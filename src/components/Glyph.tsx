@@ -415,6 +415,9 @@ function BlockMark({ type, params, x, y, w, h }: { type: LayerType; params: Para
     case "RecursiveGateBlock":
       // Each round is larger than the one before.
       return <g>{range(Math.min(4, Number(params.order))).map((i) => <g key={i}>{box(0.08 + i * 0.05, 0.92 - (i + 1) * 0.2, 0.2 + i * 0.18, 0.13, i % 2 ? "g-window" : "g-solid")}</g>)}</g>;
+    case "ImpalaStage":
+      // A large picture, halved, then two touch-ups.
+      return <g>{box(0.08, 0.08, 0.6, 0.6, "g-line")}{box(0.42, 0.42, 0.3, 0.3, "g-solid")}<path className="g-line" d={`M${at(0.72, 0.52)} H${x + w * 0.9} V${y + h * 0.9} H${x + w * 0.52} V${y + h * 0.72}`} /></g>;
     case "AreaAttention": {
       const strips = Math.min(6, Math.max(1, Number(params.areas)));
       return (
@@ -587,6 +590,7 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
     case "GlobalFilterBlock":
     case "SpatialShiftBlock":
     case "RecursiveGateBlock":
+    case "ImpalaStage":
     case "AreaAttention":
     case "SwinBlock":
     case "PatchMerge":
@@ -1342,6 +1346,184 @@ function Regular({ type, params, ins, out, classNames }: GlyphProps) {
           <path className="g-line g-thick" d={`M${CX - 46} ${CY - 8} C${CX - 16} ${CY - 14} ${CX + 6} ${CY - 34} ${CX + 46} ${CY - 34}`} />
           <path className="g-axis" d={`M${CX - 46} ${CY + 4} H${CX + 46}`} />
           <path className="g-line" d={`M${CX - 46} ${CY + 24} ${range(8).map((i) => `l5.75 ${i % 2 ? 10 : -10} l5.75 ${i % 2 ? -10 : 10}`).join(" ")}`} />
+        </g>
+      );
+    case "DuelingHead":
+      // One overall level, and a bar above or below it for every answer.
+      return (
+        <g>
+          <rect className="g-sheet" x={CX - 48} y={CY - 6} width={16} height={42} rx={2} />
+          <path className="g-line g-thick" d={`M${CX - 48} ${CY - 6} H${CX + 48}`} />
+          {[-22, 12, -9, 18, -30].map((v, i) => <rect key={i} className={i === 4 ? "g-solid" : "g-hollow"} x={CX - 22 + i * 14} y={CY - 6 + Math.min(0, v)} width={10} height={Math.abs(v)} rx={1.5} />)}
+        </g>
+      );
+    case "SoftSlotExperts":
+      // All places flow into every slot.
+      return (
+        <g>
+          {range(4).flatMap((i) => range(3).map((j) => <path key={`${i}-${j}`} className="g-line" d={`M${CX - 34} ${CY - 33 + i * 22} L${CX + 18} ${CY - 26 + j * 26}`} />))}
+          {range(4).map((i) => <circle key={i} className="g-dot" cx={CX - 38} cy={CY - 33 + i * 22} r={4} />)}
+          {range(3).map((j) => <rect key={j} className={j === 1 ? "g-solid" : "g-hollow"} x={CX + 18} y={CY - 35 + j * 26} width={26} height={18} rx={3} />)}
+        </g>
+      );
+    case "RunningNorm":
+      // Readings of any size end up around the same line.
+      return (
+        <g>
+          <path className="g-axis" d={`M${CX - 48} ${CY} H${CX + 48}`} />
+          <path className="g-line g-thick" fill="none" d={`M${CX - 46} ${CY + 34} L${CX - 34} ${CY - 36} L${CX - 22} ${CY + 24} L${CX - 10} ${CY - 20} L${CX + 2} ${CY + 12} L${CX + 14} ${CY - 11} L${CX + 26} ${CY + 10} L${CX + 38} ${CY - 10} L${CX + 46} ${CY}`} />
+        </g>
+      );
+    case "SimbaBlock":
+      // A straight way through, with a wider detour.
+      return (
+        <g>
+          <path className="g-line g-thick" d={`M${CX} ${CY - 44} V${CY + 44}`} />
+          <path className="g-line" fill="none" d={`M${CX} ${CY - 34} H${CX + 30} V${CY + 34} H${CX}`} />
+          <rect className="g-solid" x={CX + 12} y={CY - 7} width={36} height={14} rx={3} />
+          <circle className="g-dot" cx={CX} cy={CY + 34} r={5} />
+        </g>
+      );
+    case "UnitSphereStart":
+      // Points at any distance move onto the circle.
+      return (
+        <g>
+          <circle className="g-line" fill="none" cx={CX} cy={CY} r={28} />
+          {[[-0.8, -0.6, 46], [0.9, -0.44, 12], [0.6, 0.8, 44], [-0.71, 0.71, 10]].map(([u, v, r]) => <g key={r}><path className="g-line" d={`M${CX + u * r} ${CY + v * r} L${CX + u * 28} ${CY + v * 28}`} /><circle className="g-dot" cx={CX + u * 28} cy={CY + v * 28} r={4.5} /></g>)}
+        </g>
+      );
+    case "SimbaV2Block":
+      // An arrow of fixed length turns toward a new direction.
+      return (
+        <g>
+          <circle className="g-line" fill="none" cx={CX} cy={CY} r={36} />
+          <path className="g-wire" d={`M${CX} ${CY} L${CX + 34} ${CY + 12}`} />
+          <path className="g-line" d={`M${CX} ${CY} L${CX} ${CY - 36}`} />
+          <path className="g-line g-thick" d={`M${CX} ${CY} L${CX + 22} ${CY - 28.5}`} />
+          <circle className="g-dot" cx={CX + 22} cy={CY - 28.5} r={5} />
+        </g>
+      );
+    case "GatedTransformerXL":
+      // The straight stream, with a valve where new things come in.
+      return (
+        <g>
+          <path className="g-line g-thick" d={`M${CX + 26} ${CY - 46} V${CY + 46}`} />
+          {[-22, 22].map((y) => (
+            <g key={y}>
+              <rect className="g-sheet" x={CX - 46} y={CY + y - 9} width={40} height={18} rx={4} />
+              <path className="g-line" d={`M${CX - 6} ${CY + y} H${CX + 17}`} />
+              <circle className={params.gate ? "g-solid" : "g-hollow"} cx={CX + 26} cy={CY + y} r={8} />
+            </g>
+          ))}
+        </g>
+      );
+    case "TrajectoryTransformer":
+      // Goal, situation, move, over and over.
+      return (
+        <g>
+          {range(3).map((i) => (
+            <g key={i}>
+              <circle className="g-hollow" cx={CX - 44 + i * 36} cy={CY + 20} r={5} />
+              <rect className="g-solid" x={CX - 37 + i * 36} y={CY + 14} width={11} height={12} rx={2} />
+              <path className="g-line g-thick" d={`M${CX - 23 + i * 36} ${CY + 26} l5 -12 l5 12`} />
+              <path className="g-line" d={`M${CX - 31.5 + i * 36} ${CY + 9} V${CY - 18} m-4 5 l4 -5 l4 5`} />
+            </g>
+          ))}
+        </g>
+      );
+    case "LatentDense":
+      // Bars in groups; with SimNorm every group has the same total.
+      return (
+        <g>
+          {[10, 26, 6, 18, 14, 10, 30, 6, 6].map((tall, i) => <rect key={i} className={params.ending === "simnorm" ? "g-solid" : "g-hollow"} x={CX - 48 + i * 9 + Math.floor(i / 3) * 9} y={CY + 18 - tall} width={7} height={tall} rx={1.5} />)}
+          {range(3).map((i) => <path key={i} className="g-line" d={`M${CX - 48 + i * 36} ${CY + 24} h25`} />)}
+        </g>
+      );
+    case "ImaginedSteps":
+      // Each circle is a guess built on the one before.
+      return (
+        <g>
+          {range(4).map((i) => <circle key={i} className={i ? "g-hollow" : "g-solid"} opacity={1 - i * 0.2} cx={CX - 42 + i * 28} cy={CY + 8} r={8} />)}
+          {range(3).map((i) => <path key={i} className="g-line g-thick" opacity={1 - i * 0.2} d={`M${CX - 40 + i * 28} ${CY - 4} q12 -22 24 -2 m-6 -1 l6 1 l1 -6`} />)}
+        </g>
+      );
+    case "TokenLearner":
+      // Many places above, a few vectors below.
+      return (
+        <g>
+          {range(18).map((i) => <rect key={i} className={[4, 8, 15].includes(i) ? "g-solid" : "g-hollow"} x={CX - 34 + (i % 6) * 11.6} y={CY - 38 + Math.floor(i / 6) * 11.6} width={9.5} height={9.5} rx={1.5} />)}
+          {range(3).map((i) => <rect key={i} className="g-solid" x={CX - 26 + i * 21} y={CY + 18} width={10} height={20} rx={2} />)}
+          {range(3).map((i) => <path key={i} className="g-line" d={`M${CX - 21 + i * 21} ${CY - 1} V${CY + 15}`} />)}
+        </g>
+      );
+    case "FilmConv1d":
+      // Steps in a row, with a slider above each channel.
+      return (
+        <g>
+          {range(8).map((i) => <rect key={i} className={i > 1 && i < 5 ? "g-solid" : "g-hollow"} x={CX - 43 + i * 11} y={CY + 10} width={8} height={26} rx={2} />)}
+          {range(4).map((i) => <path key={i} className="g-line" d={`M${CX - 30 + i * 20} ${CY - 36} V${CY}`} />)}
+          {range(4).map((i) => <circle key={i} className="g-solid" cx={CX - 30 + i * 20} cy={CY - [28, 12, 20, 6][i]} r={4} />)}
+        </g>
+      );
+    case "UpConv1d":
+      // Four steps become eight.
+      return (
+        <g>
+          {range(4).map((i) => <rect key={i} className="g-hollow" x={CX - 24 + i * 12} y={CY - 34} width={9} height={22} rx={2} />)}
+          {range(8).map((i) => <rect key={i} className="g-solid" x={CX - 47 + i * 12} y={CY + 12} width={9} height={22} rx={2} />)}
+          {range(4).map((i) => <path key={i} className="g-line" d={`M${CX - 19.5 + i * 12} ${CY - 10} L${CX - 42.5 + i * 24} ${CY + 10} M${CX - 19.5 + i * 12} ${CY - 10} L${CX - 30.5 + i * 24} ${CY + 10}`} />)}
+        </g>
+      );
+    case "ActionQueries":
+      // A row of questions that becomes a path.
+      return (
+        <g>
+          {range(6).map((i) => <rect key={i} className="g-hollow" x={CX - 40 + i * 14} y={CY + 20} width={10} height={14} rx={2} />)}
+          <path className="g-line" d={`M${[4, -10, -20, -24, -20, -30].map((v, i) => `${CX - 35 + i * 14} ${CY + v}`).join(" L")}`} />
+          {[4, -10, -20, -24, -20, -30].map((v, i) => <circle key={i} className="g-solid" cx={CX - 35 + i * 14} cy={CY + v} r={3.5} />)}
+        </g>
+      );
+    case "SpaceTimeTransformer":
+      // Three frames. One is read whole, and one spot is followed back in time.
+      return (
+        <g>
+          {range(3).flatMap((f) => range(9).map((i) => <rect key={`${f}-${i}`} className={f === 2 || i === 4 ? "g-solid" : "g-hollow"} x={CX - 51 + f * 36 + (i % 3) * 10} y={CY - 15 + Math.floor(i / 3) * 10} width={8} height={8} rx={1.5} />))}
+          <path className="g-line g-thick" d={`M${CX + 35} ${CY - 24} C${CX + 20} ${CY - 42} ${CX - 20} ${CY - 42} ${CX - 37} ${CY - 24}`} />
+        </g>
+      );
+    case "FramePredictor":
+      // Which tile (across) each tile (down) may see: whole frames, never a later one.
+      return (
+        <g>
+          {range(9).flatMap((i) => range(9).map((j) => <rect key={`${i}-${j}`} className={Math.floor(j / 3) <= Math.floor(i / 3) ? "g-solid" : "g-hollow"} x={CX - 47 + j * 10 + Math.floor(j / 3) * 3} y={CY - 47 + i * 10 + Math.floor(i / 3) * 3} width={8} height={8} rx={1.5} />))}
+        </g>
+      );
+    case "VideoRotary":
+      // A stack of frames with its three directions.
+      return (
+        <g>
+          {range(3).map((i) => <rect key={i} className="g-sheet" x={CX - 18 + (2 - i) * 11} y={CY - 26 - (2 - i) * 9} width={40} height={40} rx={2} />)}
+          <rect className="g-solid" x={CX - 4} y={CY - 12} width={12} height={12} rx={2} />
+          <path className="g-line g-thick" d={`M${CX - 18} ${CY + 24} h40 M${CX - 28} ${CY - 26} v40 M${CX + 29} ${CY + 18} l22 -18`} />
+        </g>
+      );
+    case "TwoExperts":
+      // A big and a small network, joined in every layer.
+      return (
+        <g>
+          {range(3).map((i) => <rect key={i} className="g-hollow" x={CX - 46} y={CY - 32 + i * 23} width={46} height={16} rx={3} />)}
+          {range(3).map((i) => <path key={i} className="g-line g-thick" d={`M${CX + 2} ${CY - 24 + i * 23} h20`} />)}
+          {range(3).map((i) => <rect key={i} className="g-solid" x={CX + 25} y={CY - 32 + i * 23} width={17} height={16} rx={3} />)}
+        </g>
+      );
+    case "LookThenPlan":
+      // The plan looks at the tiles, then along itself.
+      return (
+        <g>
+          {range(9).map((i) => <rect key={i} className="g-hollow" x={CX - 48 + (i % 3) * 14} y={CY - 20 + Math.floor(i / 3) * 14} width={11} height={11} rx={2} />)}
+          {range(4).map((i) => <path key={i} className="g-line" d={`M${CX - 5} ${CY} L${CX + 20} ${CY - 25 + i * 17}`} />)}
+          {range(4).map((i) => <rect key={i} className="g-solid" x={CX + 22} y={CY - 31 + i * 17} width={18} height={11} rx={2.5} />)}
+          <path className="g-line g-thick" d={`M${CX + 46} ${CY - 26} v52`} />
         </g>
       );
     case "SeriesPatches":

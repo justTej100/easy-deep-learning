@@ -23,6 +23,11 @@ import { LONGTERM_KERAS, LONGTERM_TORCH } from "./longtermCode";
 import { STATESPACE_KERAS, STATESPACE_TORCH } from "./statespaceCode";
 import { TABULAR_KERAS, TABULAR_TORCH } from "./tabularCode";
 import { FORECAST_KERAS, FORECAST_TORCH } from "./forecastCode";
+import { VALUES_KERAS, VALUES_TORCH } from "./valuesCode";
+import { POLICIES_KERAS, POLICIES_TORCH } from "./policiesCode";
+import { ROBOTS_KERAS, ROBOTS_TORCH } from "./robotsCode";
+import { WORLDS_KERAS, WORLDS_TORCH } from "./worldsCode";
+import { VLAS_KERAS, VLAS_TORCH } from "./vlasCode";
 import { FOUNDATION_KERAS, FOUNDATION_TORCH } from "./foundationCode";
 import { BACKBONES_KERAS, BACKBONES_TORCH } from "./backbonesCode";
 import { PICTURES_KERAS, PICTURES_TORCH } from "./picturesCode";
@@ -339,6 +344,11 @@ const TORCH_HELPERS: Record<string, string> = {
   ...STATESPACE_TORCH,
   ...TABULAR_TORCH,
   ...FORECAST_TORCH,
+  ...VALUES_TORCH,
+  ...POLICIES_TORCH,
+  ...ROBOTS_TORCH,
+  ...WORLDS_TORCH,
+  ...VLAS_TORCH,
   ...FOUNDATION_TORCH,
   ...LLM_TORCH,
   conv_block: `
@@ -520,6 +530,11 @@ const KERAS_HELPERS: Record<string, string> = {
   ...STATESPACE_KERAS,
   ...TABULAR_KERAS,
   ...FORECAST_KERAS,
+  ...VALUES_KERAS,
+  ...POLICIES_KERAS,
+  ...ROBOTS_KERAS,
+  ...WORLDS_KERAS,
+  ...VLAS_KERAS,
   ...FOUNDATION_KERAS,
   ...LLM_KERAS,
   positions: `

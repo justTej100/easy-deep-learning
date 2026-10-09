@@ -30,6 +30,8 @@ describe("explanations", () => {
 
 /** Layers too simple for a drawing of their inside. */
 const PLAIN: string[] = [
+  "RunningNorm",
+  "UpConv1d",
 ];
 
 describe("drawings of what is inside", () => {

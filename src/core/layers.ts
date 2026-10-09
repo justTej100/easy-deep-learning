@@ -47,6 +47,11 @@ import { LONGTERM_DEFS } from "./longterm";
 import { STATESPACE_DEFS } from "./statespace";
 import { TABULAR_DEFS } from "./tabular";
 import { FORECAST_DEFS } from "./forecast";
+import { VALUES_DEFS } from "./values";
+import { POLICIES_DEFS } from "./policies";
+import { ROBOTS_DEFS } from "./robots";
+import { WORLDS_DEFS } from "./worlds";
+import { VLAS_DEFS } from "./vlas";
 import { FOUNDATION_DEFS } from "./foundation";
 import { BACKBONES_DEFS } from "./backbones";
 import { PICTURES_DEFS } from "./pictures";
@@ -1061,6 +1066,11 @@ const DEFS: LayerDef[] = [
   ...STATESPACE_DEFS,
   ...TABULAR_DEFS,
   ...FORECAST_DEFS,
+  ...VALUES_DEFS,
+  ...POLICIES_DEFS,
+  ...ROBOTS_DEFS,
+  ...WORLDS_DEFS,
+  ...VLAS_DEFS,
   ...FOUNDATION_DEFS,
 ];
 
