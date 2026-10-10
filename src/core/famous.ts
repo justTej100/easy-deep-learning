@@ -1330,7 +1330,7 @@ const NETWORKS: Famous[] = [
     data: { id: "digits" },
     training: { lr: 0.001, batchSize: 64, epochs: 8 },
     recipe: "flatten > noise 0.5 > dense 500 > sigmoid > rebuild",
-    about: { year: 2008, family: "Vision", original: "varies", source: "https://icml.cc/imls/conferences/2008/papers/592.pdf", mini: "One layer, trained on its own. The original set random pixels to zero; this one adds grain. The original also stacked several and then trained them to name digits." },
+    about: { year: 2008, family: "Vision", original: "varies", source: "https://icml.cc/Conferences/2008/papers/592.pdf", mini: "One layer, trained on its own. The original set random pixels to zero; this one adds grain. The original also stacked several and then trained them to name digits." },
   },
   {
     id: "vq-vae",

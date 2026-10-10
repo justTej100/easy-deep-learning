@@ -16,20 +16,24 @@ export const GROUPS = [
 export type GroupId = (typeof GROUPS)[number]["id"];
 export type Listed = { id: string; page: string; name: string; year: number; blurb: string; group: GroupId };
 
-/** Made to act, whatever small data stands in for a robot or a game here. */
-const ACTORS = new Set<string>([]);
+/** Networks whose small data here says little about what they are for: a robot may have to name photos. */
+export const MADE_FOR: Partial<Record<GroupId, string[]>> = {
+  act: [
+    "dueling", "bbf", "impala-softmoe", "simba", "simbav2", "alphago-zero", "gtrxl", "decision-transformer", "td-mpc2", "rma",
+    "rt1", "diffusion-policy", "act", "openvla", "pi0", "gr00t-n1", "genie", "dino-wm", "vjepa2",
+  ],
+  numbers: ["dcnv2", "ft-transformer", "realmlp", "tabm", "set-transformer", "fno", "transolver"],
+};
+const PURPOSE = new Map(Object.entries(MADE_FOR).flatMap(([group, ids]) => ids.map((id) => [id, group as GroupId] as const)));
+const PAIRED = new Set(["Match", "ClosestMatch"]);
 
 const BY_DATA: Record<string, GroupId> = { text: "text", reviews: "text", waves: "signals", spiral: "numbers", circles: "numbers", csv: "numbers", shapes: "find", boxes: "find" };
 
 export function listed(t: Template & { about: About; page: string }): Listed {
   const { nodes, data } = t.build();
   const goal = nodes.find((n) => n.type === "Output")?.params.goal;
-  const group: GroupId = ACTORS.has(t.page)
-    ? "act"
-    : goal === "rebuild"
-      ? "make"
-      : nodes.some((n) => n.type === "Match")
-        ? "words"
-        : (BY_DATA[data.id] ?? "see");
+  const group: GroupId =
+    PURPOSE.get(t.page) ??
+    (goal === "rebuild" ? "make" : nodes.some((n) => PAIRED.has(n.type)) ? "words" : (BY_DATA[data.id] ?? "see"));
   return { id: t.id, page: t.page, name: t.name, year: t.about.year, blurb: t.blurb, group };
 }
