@@ -1,6 +1,7 @@
 "use client";
 
 import { Background, BackgroundVariant, Controls, ReactFlow, ReactFlowProvider, useReactFlow, type EdgeChange, type NodeChange } from "@xyflow/react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -26,9 +27,8 @@ import { fileStem, shareHash } from "@/core/project";
 import { starterFor } from "@/core/recipe";
 import { SHOWCASE } from "@/core/templates";
 import type { LayerType, Project } from "@/core/types";
-import { CodePanel } from "./CodePanel";
 import { ColabDialog } from "./ColabDialog";
-import { COLAB_URL, saveNotebook } from "./colab";
+import { COLAB_URL, loadCodegen, saveNotebook } from "./colab";
 import { copy, download } from "./files";
 import { FlowEdge, type LayerFlowEdge } from "./FlowEdge";
 import { FlowNode, type LayerFlowNode } from "./FlowNode";
@@ -42,6 +42,9 @@ import { Walkthrough } from "./Walkthrough";
 const nodeTypes = { layer: FlowNode };
 const edgeTypes = { flow: FlowEdge };
 const FIT = { padding: 0.12, minZoom: 0.4, maxZoom: 1.1 };
+const CodePanel = dynamic(() => import("./CodePanel").then((m) => m.CodePanel), {
+  loading: () => <p className="empty">Writing the code…</p>,
+});
 const ANSWERS = { classify: "pick a label", detect: "find objects", write: "guess the next letter", play: "score each move" };
 type Tab = "layer" | "setup" | "code";
 type Sheet = "add" | "details" | null;
@@ -91,6 +94,8 @@ function Workspace() {
     return analysis.order.filter((id) => analysis.info.get(id)!.used).map((id) => ({ node: byId.get(id)!, info: analysis.info.get(id)! }));
   }, [project.nodes, analysis]);
   const walkingId = step !== null && analysis.ok ? steps[Math.min(step, steps.length - 1)]?.node.id : undefined;
+
+  useEffect(() => void loadCodegen(), []); // so that Colab and the code open at once
 
   useEffect(() => {
     if (!notice) return;
@@ -251,8 +256,8 @@ function Workspace() {
     setTimeout(() => void flow.fitView({ ...FIT, duration: 250 }), 60);
   };
 
-  const toColab = () => {
-    const name = saveNotebook(project);
+  const toColab = async () => {
+    const name = await saveNotebook(project);
     if (!name) {
       if (analysis.problem) select(analysis.problem.id);
       setNotice("Fix the highlighted layer first, then open it in Colab.");
@@ -310,7 +315,7 @@ function Workspace() {
             Share
           </button>
           <ThemeToggle />
-          <button type="button" className="btn primary" onClick={toColab}>
+          <button type="button" className="btn primary" onClick={() => void toColab()}>
             Open in Colab
           </button>
         </div>
@@ -412,7 +417,7 @@ function Workspace() {
           </button>
         </div>
         {tab === "code" ? (
-          <CodePanel project={project} analysis={analysis} selected={selected} onSelect={select} onColab={toColab} />
+          <CodePanel project={project} analysis={analysis} selected={selected} onSelect={select} onColab={() => void toColab()} />
         ) : tab === "setup" ? (
           <SetupPanel project={project} analysis={analysis} edit={edit} />
         ) : current ? (

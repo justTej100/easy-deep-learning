@@ -144,6 +144,8 @@
 .palette-group + .palette-group { margin-top: 16px; }
 .panel-scroll .palette-group h3 { font-size: 13px; color: var(--soft); font-weight: 550; margin-bottom: 4px; }
 .palette-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 4px 8px; border-radius: 8px; text-align: left; font-weight: 500; }
+.palette-more { padding: 4px 8px 4px 44px; color: var(--soft); font-size: 13px; }
+.palette-more:hover { color: var(--ink); }
 .palette-item:hover { background: color-mix(in oklab, var(--k) 12%, var(--panel)); }
 
 .layer-head { display: flex; align-items: center; gap: 12px; }

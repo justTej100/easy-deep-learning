@@ -50,7 +50,7 @@ export function ColabDialog({ project, file, onClose }: { project: Project; file
         <a className="btn primary" href={COLAB_URL} target="_blank" rel="noreferrer">
           Open Colab
         </a>
-        <button type="button" className="btn" onClick={() => saveNotebook(project)}>
+        <button type="button" className="btn" onClick={() => void saveNotebook(project)}>
           Download again
         </button>
       </div>

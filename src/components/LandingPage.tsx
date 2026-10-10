@@ -1,21 +1,10 @@
-"use client";
-
-import { useRouter } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
-import { analyze } from "@/core/graph";
-import { shareHash } from "@/core/project";
-import { RECIPE_WORDS, buildChain, parseRecipe } from "@/core/recipe";
-import { NetworkSketch } from "./NetworkSketch";
+import type { ReactNode } from "react";
+import { Playground } from "./Playground";
+import { RecipePreview, readRecipe } from "./RecipePreview";
+import { FIRST_RECIPE } from "./recipes";
 import { SiteHeader } from "./SiteHeader";
 
 export function LandingPage({ children }: { children: ReactNode }) {
-  const router = useRouter();
-  const [text, setText] = useState("conv 16 > relu > pool > conv 32 > relu > pool > dense 64 > relu");
-  const recipe = useMemo(() => parseRecipe(text), [text]);
-  const project = useMemo(() => buildChain(recipe.layers, { name: "My network", data: { id: "digits" }, goal: recipe.goal }), [recipe]);
-  const weights = useMemo(() => analyze(project).totalParams, [project]);
-  const go = () => router.push(`/builder${shareHash(project)}`);
-
   return (
     <div className="landing">
       <SiteHeader>
@@ -30,22 +19,9 @@ export function LandingPage({ children }: { children: ReactNode }) {
           <p>Add layers, see the shape of your data at every step, then train the result in Google Colab. No account, and no code to write.</p>
         </section>
 
-        <section className="playground">
-          <label htmlFor="recipe">Try it: type some layers</label>
-          <div className="recipe-row">
-            <input id="recipe" className="field mono" value={text} spellCheck={false} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} />
-            <button type="button" className="btn primary" onClick={go}>
-              Open in the builder
-            </button>
-          </div>
-          <div className="recipe-preview">
-            <NetworkSketch project={project} label="The network you typed" />
-          </div>
-          <div className="playground-foot hint">
-            <span>{recipe.unknown.length ? `Skipping ${recipe.unknown.map((w) => `“${w}”`).join(", ")}.` : `${weights.toLocaleString("en-US")} weights. Reads handwritten digits.`}</span>
-            <span>Try {RECIPE_WORDS.slice(0, 8).join(", ")}</span>
-          </div>
-        </section>
+        <Playground>
+          <RecipePreview read={readRecipe(FIRST_RECIPE)} />
+        </Playground>
 
         {children}
 
